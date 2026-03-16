@@ -1,5 +1,9 @@
 # [Vexa](../../README.md) Lite Deployment
 
+Lite is the easiest way to self-host Vexa. Single Docker container, needs external Postgres and a transcription service.
+
+**Transcription service:** Use Vexa transcription (sign up at [vexa.ai](https://vexa.ai) for a transcription API key — ready to go, no GPU needed), or self-host [transcription-service](../../services/transcription-service/) on your own GPU for full data sovereignty.
+
 All-in-one Docker deployment for platforms without Docker socket access (EasyPanel, Dokploy, Railway, Render, etc.).
 
 **Note:** This deployment includes Redis server inside the container. Only PostgreSQL needs to be provided externally.
@@ -467,10 +471,10 @@ docker exec vexa env | grep REDIS
 
 | File | Description |
 |------|-------------|
-| `Dockerfile.lite` | Main Dockerfile (in repo root) |
-| `docker/lite/supervisord.conf` | Supervisor configuration |
-| `docker/lite/entrypoint.sh` | Container initialization |
-| `docker/lite/requirements.txt` | Python dependencies |
+| `Dockerfile.lite` | Main Dockerfile |
+| `supervisord.conf` | Supervisor configuration |
+| `entrypoint.sh` | Container initialization |
+| `requirements.txt` | Python dependencies |
 | `services/bot-manager/app/orchestrators/process.py` | Process orchestrator |
 | `services/mcp/` | MCP service (Model Context Protocol) |
 
@@ -479,8 +483,8 @@ docker exec vexa env | grep REDIS
 The Lite deployment adds the following without modifying core service code:
 
 **New Files:**
-- `Dockerfile.lite` - All-in-one container build
-- `docker/lite/*` - Configuration files
+- `deploy/lite/Dockerfile.lite` - All-in-one container build
+- `deploy/lite/*` - Configuration files
 - `services/bot-manager/app/orchestrators/process.py` - Process-based bot spawner
 
 **Included Services:**
