@@ -5,7 +5,7 @@
 | Aspect | Lite Deployment | make all TARGET=remote |
 |--------|----------------|--------------------------|
 | **Test Date** | December 18, 2025 | December 2, 2025 |
-| **Deployment Method** | `docker/lite` (single container) | `make all TARGET=remote` (Docker Compose) |
+| **Deployment Method** | `deploy/lite` (single container) | `make all TARGET=remote` (Docker Compose) |
 | **Bot Spawning** | Node.js child processes | Docker containers |
 | **Architecture** | All services in one container | Multiple containers orchestrated |
 | **Transcription** | Remote API (default) | Remote API (Fireworks.ai) |

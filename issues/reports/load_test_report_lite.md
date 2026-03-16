@@ -2,7 +2,7 @@
 
 **Based on load testing:** December 18, 2025
 
-**Test Configuration:** This load testing was performed using the [`docker/lite`](../docker/lite/) deployment configuration. The lite deployment runs all services (API Gateway, Bot Manager, transcription services, and bot processes) within a single container, with bots spawned as Node.js child processes rather than separate Docker containers. See the [`docker/lite/README.md`](../docker/lite/README.md) for deployment details.
+**Test Configuration:** This load testing was performed using the [`deploy/lite`](../../deploy/lite/) deployment configuration. The lite deployment runs all services (API Gateway, Bot Manager, transcription services, and bot processes) within a single container, with bots spawned as Node.js child processes rather than separate Docker containers. See the [`deploy/lite/README.md`](../../deploy/lite/README.md) for deployment details.
 
 ## Observed Scaling Data
 
