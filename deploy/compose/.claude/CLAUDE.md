@@ -40,8 +40,8 @@ docker compose exec redis redis-cli ping
 docker compose exec redis redis-cli xlen transcription_segments
 ```
 
-### Self-improvement
-After each test run:
-1. If a check failed because the test was wrong, fix it
-2. If you found something the test doesn't cover, add it
-3. Save findings to deploy/compose/tests/results/
+### After every test run
+1. Update the README if specs were unclear
+2. Add unexpected findings to `tests/findings.md`
+3. Note what you couldn't test and why
+4. The goal: each run makes the docs better, which makes the next run better

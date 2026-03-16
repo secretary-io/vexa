@@ -50,5 +50,8 @@ done
 
 The "What working means" list above is your test specification. When charts change and the docs update, your verification criteria change with it. Don't limit yourself to the script — read the README, derive what should be true, verify it.
 
-### Self-improvement
-After each test, save results to deploy/helm/tests/results/ and update what you check next time.
+### After every test run
+1. Update the README if specs were unclear
+2. Add unexpected findings to `tests/findings.md`
+3. Note what you couldn't test and why
+4. The goal: each run makes the docs better, which makes the next run better

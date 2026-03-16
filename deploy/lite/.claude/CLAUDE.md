@@ -43,5 +43,8 @@ docker logs vexa-lite-test 2>&1 | tail -30
 docker stop vexa-lite-test && docker rm vexa-lite-test
 ```
 
-### Self-improvement
-After each test, save results to deploy/lite/tests/results/ and update what you check next time.
+### After every test run
+1. Update the README if specs were unclear
+2. Add unexpected findings to `tests/findings.md`
+3. Note what you couldn't test and why
+4. The goal: each run makes the docs better, which makes the next run better
