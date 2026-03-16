@@ -93,6 +93,51 @@ LOCAL_TRANSCRIPTION=true
 # Then make up will also start services/transcription-service/
 ```
 
+### What working means
+
+After `make all`, these must be true:
+
+**Services (all running, 0 restarts):**
+- api-gateway on :8056 — returns JSON at `/`, Swagger at `/docs`
+- admin-api on :8057 — returns JSON at `/`, Swagger at `/docs`
+- bot-manager on :8080 (internal) — health at `/health`
+- transcription-collector on :8123 — health at `/health`
+- mcp on :18888 (internal) — responds to MCP protocol
+- tts-service on :8002 (internal) — ready for TTS requests
+- dashboard on :3001 — HTML page loads
+- postgres on :5438 — `pg_isready` succeeds, `vexa` database exists
+- redis — `PING` returns `PONG`, `transcription_segments` stream exists
+- minio on :9000 — bucket `vexa-recordings` exists
+
+**API functionality:**
+- `POST /admin/users` with admin token → creates user (201)
+- `POST /admin/users/{id}/tokens` → creates API token
+- `GET /meetings` with API token → returns list (may be empty)
+- `POST /bots` with API token → returns 201 (bot created) or 400 (invalid meeting)
+- `GET /bots/status` → returns bot list
+- `DELETE /bots/{platform}/{id}` → returns 200 or 404
+
+**Database:**
+- `alembic_version` table exists with current version
+- `users`, `meetings`, `transcriptions`, `api_tokens`, `meeting_sessions`, `recordings`, `media_files` tables exist
+- Zero FK orphans
+
+**Inter-service connectivity:**
+- api-gateway → admin-api: proxy works
+- api-gateway → bot-manager: proxy works
+- api-gateway → transcription-collector: proxy works
+- api-gateway → mcp: proxy works
+- bot-manager → redis: connected
+- transcription-collector → redis: connected
+- transcription-collector → postgres: connected
+- bot-manager → tts-service: connected
+
+**Environment:**
+- `.env` exists with all required vars
+- No stale WhisperLive vars in any container's env
+- ADMIN_API_TOKEN is set and works
+- TRANSCRIPTION_SERVICE_URL is set (may point to external service)
+
 ### Files
 
 | File | Purpose |
