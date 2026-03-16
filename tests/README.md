@@ -51,6 +51,14 @@ tests/
 
 Each service also has its own `tests/` directory with unit tests and an `AGENT_TEST.md`.
 
+Deploy modes also have validation tests:
+```
+deploy/
+├── compose/tests/test_compose_config.sh   # Validates docker-compose YAML and service definitions
+├── lite/tests/test_dockerfile.sh          # Validates Dockerfile.lite structure and dependencies
+└── helm/tests/test_helm_lint.sh           # Validates Helm chart structure and runs helm lint
+```
+
 ## How
 
 ### Quick: verify your deployment works
@@ -88,6 +96,14 @@ See [CYCLE.md](CYCLE.md) -- the most thorough approach. 8 phases:
 8. **Report to human** -- summary and decision
 
 The cycle is one run option -- not the only one. `make test-unit` is fine for quick checks. `make test-all` is fine for CI. The cycle is for when you want a human verifying every step.
+
+### Deploy validation
+
+```bash
+bash deploy/compose/tests/test_compose_config.sh
+bash deploy/lite/tests/test_dockerfile.sh
+bash deploy/helm/tests/test_helm_lint.sh
+```
 
 ### Single service
 
