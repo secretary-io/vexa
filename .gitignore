@@ -151,3 +151,4 @@ manifest.csv
 docker-compose.override.yml
 .env.test
 hub
+test.log
