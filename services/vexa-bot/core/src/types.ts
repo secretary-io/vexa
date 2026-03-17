@@ -29,7 +29,11 @@ export type BotConfig = {
   transcriptionServiceToken?: string; // Bearer token for transcription-service
 
   // Voice agent / meeting interaction interface
-  voiceAgentEnabled?: boolean;  // Enable TTS, chat, screen share capabilities
-  ttsEnabled?: boolean;        // Enable TTS-only mode (mic toggle + audio playback, no camera/video)
+  voiceAgentEnabled?: boolean;  // DEPRECATED: treat as alias for ttsEnabled. No camera.
+  ttsEnabled?: boolean;        // Enable TTS: PulseAudio gain=0 idle, gain=1 during /speak
   defaultAvatarUrl?: string;   // Custom default avatar image URL for virtual camera
+
+  // Independent capability flags
+  videoReceiveEnabled?: boolean;  // Receive+decode video from participants (default: false)
+  cameraEnabled?: boolean;        // Outgoing virtual camera/avatar (default: false)
 }

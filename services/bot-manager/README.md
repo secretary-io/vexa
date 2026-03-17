@@ -61,6 +61,17 @@ Architecture position: sits between the api-gateway (which proxies client reques
 | DELETE | `/bots/{meeting_id}/agent/chat` | Clear agent chat history |
 | POST | `/bots/{meeting_id}/agent/chat/reset` | Reset agent chat session |
 
+**Bot behavior flags** (passed in `POST /bots` body, forwarded to bot container via `BOT_CONFIG`):
+
+| Flag | Effect |
+|------|--------|
+| `tts_enabled` | PulseAudio audio source (instead of `/dev/null`), mic service for `/speak` unmute/mute cycle |
+| `voice_agent_enabled` | Same as `tts_enabled` plus Redis event publisher for agent coordination |
+| `transcribe_enabled` | Per-speaker transcription pipeline (default: `true`) |
+| `recording_enabled` | Audio file recording + upload to storage |
+
+Camera is **never** enabled regardless of flags. All bots join with mic muted, camera off, incoming video disabled.
+
 **Deferred Transcription**
 
 | Method | Path | Description |

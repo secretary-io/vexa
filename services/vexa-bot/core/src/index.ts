@@ -12,7 +12,7 @@ import { RecordingService } from "./services/recording";
 import { TTSPlaybackService } from "./services/tts-playback";
 import { MicrophoneService } from "./services/microphone";
 import { MeetingChatService, ChatTranscriptConfig } from "./services/chat";
-import { ScreenContentService, getVirtualCameraInitScript, getVideoBlockInitScript } from "./services/screen-content";
+import { ScreenContentService, getVideoBlockInitScript } from "./services/screen-content";
 import { ScreenShareService } from "./services/screen-share"; // kept for Teams; unused for Google Meet camera-feed approach
 import { createClient, RedisClientType } from 'redis';
 import { Page, Browser } from 'playwright-core';
@@ -83,188 +83,11 @@ export function hasStopSignalReceived(): boolean {
 }
 // -----------------------------------
 
-// --- Post-admission camera re-enablement ---
-// Google Meet may re-negotiate WebRTC tracks when the bot transitions from
-// waiting room to the actual meeting, killing our initial canvas track.
-// Teams "light meetings" (anonymous/guest) may set video to `inactive` in the
-// initial SDP answer, requiring a camera toggle to force SDP renegotiation.
-// This function is called by meetingFlow.ts after admission is confirmed
-// to ensure the virtual camera is active in the meeting.
-
-async function checkVideoFramesSent(): Promise<number> {
-  if (!page || page.isClosed()) return 0;
-  return page.evaluate(async () => {
-    const pcs = (window as any).__vexa_peer_connections as RTCPeerConnection[] || [];
-    for (const pc of pcs) {
-      if (pc.connectionState === 'closed') continue;
-      try {
-        const stats = await pc.getStats();
-        let frames = 0;
-        stats.forEach((report: any) => {
-          if (report.type === 'outbound-rtp' && report.kind === 'video') {
-            frames = report.framesSent || 0;
-          }
-        });
-        if (frames > 0) return frames;
-      } catch {}
-    }
-    return 0;
-  });
-}
-
+// --- Post-admission camera (no-op) ---
+// Camera is NEVER enabled per bot default behavior spec.
+// This export is kept because meetingFlow.ts calls it post-admission.
 export async function triggerPostAdmissionCamera(): Promise<void> {
-  if (!screenContentService || !page || page.isClosed()) return;
-
-  log('[VoiceAgent] Post-admission: re-enabling virtual camera...');
-
-  // Quick diagnostic
-  try {
-    const deepDiag = await page.evaluate(() => {
-      const win = window as any;
-      return {
-        canvasExists: !!(win.__vexa_canvas),
-        canvasStreamExists: !!(win.__vexa_canvas_stream),
-        gumCallCount: win.__vexa_gum_call_count || 0,
-        peerConnections: (win.__vexa_peer_connections || []).length,
-        injectedAudioElements: (win.__vexaInjectedAudioElements || []).length,
-      };
-    });
-    log(`[VoiceAgent] Deep diagnostic: ${JSON.stringify(deepDiag)}`);
-  } catch (diagErr: any) {
-    log(`[VoiceAgent] Diagnostic error: ${diagErr.message}`);
-  }
-
-  // Phase 1: Try standard enableCamera (works for Google Meet and some Teams scenarios)
-  const PHASE1_ATTEMPTS = 2;
-  for (let attempt = 1; attempt <= PHASE1_ATTEMPTS; attempt++) {
-    try {
-      await screenContentService.enableCamera();
-      await new Promise(resolve => setTimeout(resolve, 2000));
-
-      const framesSent = await checkVideoFramesSent();
-      if (framesSent > 0) {
-        log(`[VoiceAgent] ✅ Post-admission camera active! framesSent=${framesSent} (phase1, attempt ${attempt})`);
-        return;
-      }
-      log(`[VoiceAgent] Post-admission framesSent=0 (phase1, attempt ${attempt})`);
-    } catch (err: any) {
-      log(`[VoiceAgent] Post-admission camera phase1 attempt ${attempt} failed: ${err.message}`);
-    }
-    if (attempt < PHASE1_ATTEMPTS) {
-      await new Promise(resolve => setTimeout(resolve, 3000));
-    }
-  }
-
-  // Phase 2: Camera toggle to force SDP renegotiation
-  // Teams light meetings (anonymous/guest) may reject video in the initial SDP.
-  // Toggling camera off→on forces Teams to issue a new SDP offer with video.
-  log('[VoiceAgent] Phase 1 failed — attempting camera toggle for SDP renegotiation...');
-  const PHASE2_ATTEMPTS = 3;
-  const PHASE2_INTERVALS = [3000, 5000, 8000];
-
-  for (let attempt = 1; attempt <= PHASE2_ATTEMPTS; attempt++) {
-    try {
-      const toggled = await screenContentService.toggleCameraForRenegotiation();
-      if (!toggled) {
-        log(`[VoiceAgent] Camera toggle attempt ${attempt}: could not find toggle buttons`);
-        // Fallback even on intermediate attempts — Teams may have no usable
-        // camera toggles in guest/light mode but still allow transceiver track injection.
-        await tryAddTrackFallback();
-        continue;
-      }
-
-      await new Promise(resolve => setTimeout(resolve, 3000));
-      const framesSent = await checkVideoFramesSent();
-      if (framesSent > 0) {
-        log(`[VoiceAgent] ✅ Post-admission camera active after toggle! framesSent=${framesSent} (phase2, attempt ${attempt})`);
-        return;
-      }
-      log(`[VoiceAgent] Post-admission framesSent=0 after toggle (phase2, attempt ${attempt})`);
-
-      // Toggle succeeded but no frames are being published. Force a direct
-      // transceiver/addTrack fallback to trigger fresh negotiation.
-      await tryAddTrackFallback();
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      const fallbackFrames = await checkVideoFramesSent();
-      if (fallbackFrames > 0) {
-        log(`[VoiceAgent] ✅ Post-admission camera active after addTrack fallback! framesSent=${fallbackFrames} (phase2, attempt ${attempt})`);
-        return;
-      }
-      log(`[VoiceAgent] addTrack fallback still framesSent=0 (phase2, attempt ${attempt})`);
-    } catch (err: any) {
-      log(`[VoiceAgent] Post-admission camera phase2 attempt ${attempt} failed: ${err.message}`);
-    }
-    if (attempt < PHASE2_ATTEMPTS) {
-      await new Promise(resolve => setTimeout(resolve, PHASE2_INTERVALS[attempt - 1]));
-    }
-  }
-
-  log('[VoiceAgent] ⚠️ Post-admission camera failed all retries (both phases)');
-}
-
-// Last resort: directly call pc.addTrack() to inject our canvas track into the
-// active PeerConnection. This triggers negotiationneeded which forces a new
-// SDP offer/answer exchange with the video track included.
-async function tryAddTrackFallback(): Promise<void> {
-  if (!page || page.isClosed()) return;
-  log('[VoiceAgent] Trying addTrack fallback to force video negotiation...');
-  try {
-    const result = await page.evaluate(() => {
-      const win = window as any;
-      const pcs = (win.__vexa_peer_connections || []) as RTCPeerConnection[];
-      const canvasStream = win.__vexa_canvas_stream as MediaStream;
-      if (!canvasStream) return { success: false, reason: 'no canvas stream' };
-
-      const canvasTrack = canvasStream.getVideoTracks()[0];
-      if (!canvasTrack) return { success: false, reason: 'no canvas video track' };
-
-      for (const pc of pcs) {
-        if (pc.connectionState === 'closed') continue;
-        const transceivers = pc.getTransceivers();
-
-        // Try to set video on an existing video-capable transceiver first.
-        for (const t of transceivers) {
-          const receiverKind = t.receiver?.track?.kind;
-          const senderKind = t.sender?.track?.kind;
-          const isVideoTransceiver = receiverKind === 'video' || senderKind === 'video';
-          if (isVideoTransceiver) {
-            try {
-              t.direction = 'sendrecv';
-              t.sender.replaceTrack(canvasTrack);
-              return { success: true, method: 'transceiver-replace', mid: t.mid, pcState: pc.connectionState };
-            } catch (e) {
-              // Continue to next transceiver/fallback path.
-            }
-          }
-        }
-
-        // If no suitable transceiver exists, create one explicitly.
-        try {
-          const transceiver = pc.addTransceiver(canvasTrack, { direction: 'sendrecv' });
-          return {
-            success: true,
-            method: 'addTransceiver',
-            mid: transceiver?.mid ?? null,
-            pcState: pc.connectionState
-          };
-        } catch (e) {
-          // Fall back to addTrack below.
-        }
-
-        // Last resort: addTrack triggers negotiationneeded.
-        try {
-          pc.addTrack(canvasTrack, canvasStream);
-          return { success: true, method: 'addTrack', pcState: pc.connectionState };
-        } catch (e) {
-          return { success: false, reason: 'addTrack failed: ' + (e as Error).message };
-        }
-      }
-      return { success: false, reason: 'no suitable PC found' };
-    });
-    log(`[VoiceAgent] addTrack fallback result: ${JSON.stringify(result)}`);
-  } catch (err: any) {
-    log(`[VoiceAgent] addTrack fallback error: ${err.message}`);
-  }
+  log('[Bot] triggerPostAdmissionCamera: no-op (camera always off per spec)');
 }
 // -------------------------------------------
 
@@ -835,86 +658,8 @@ async function handleScreenShowCommand(command: any, page: Page | null): Promise
 }
 
 /**
- * Initialize the virtual camera and default avatar display.
- * Always runs — the bot should show its avatar regardless of voice agent state.
- */
-async function initVirtualCamera(
-  botConfig: BotConfig,
-  page: Page,
-): Promise<void> {
-  log('[Bot] Initializing virtual camera and avatar...');
-
-  // Screen content (virtual camera feed via canvas)
-  screenContentService = new ScreenContentService(page, botConfig.defaultAvatarUrl);
-  screenShareService = new ScreenShareService(page, botConfig.platform);
-  log('[Bot] Screen content service ready');
-
-  // Auto-enable virtual camera so the default avatar shows from the start.
-  // Strategy: start trying early (even before admission — the camera button
-  // may be available in the pre-join UI). Keep retrying until frames flow.
-  (async () => {
-    // Short initial wait for the page to load the meeting UI
-    await new Promise(resolve => setTimeout(resolve, 5000));
-
-    if (!screenContentService) return;
-
-    const MAX_ATTEMPTS = 10;
-    const RETRY_INTERVALS = [3000, 3000, 5000, 5000, 5000, 8000, 8000, 10000, 10000, 15000]; // ~72s total
-
-    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-      try {
-        log(`[Bot] Auto-camera attempt ${attempt}/${MAX_ATTEMPTS}...`);
-        await screenContentService.enableCamera();
-
-        // Wait a moment for encoder to process the track
-        await new Promise(resolve => setTimeout(resolve, 2000));
-
-        // Check if frames are actually being sent
-        const framesSent = await page.evaluate(async () => {
-          const pcs = (window as any).__vexa_peer_connections as RTCPeerConnection[] || [];
-          for (const pc of pcs) {
-            if (pc.connectionState === 'closed') continue;
-            try {
-              const stats = await pc.getStats();
-              let frames = 0;
-              stats.forEach((report: any) => {
-                if (report.type === 'outbound-rtp' && report.kind === 'video') {
-                  frames = report.framesSent || 0;
-                }
-              });
-              if (frames > 0) return frames;
-            } catch {}
-          }
-          return 0;
-        });
-
-        if (framesSent > 0) {
-          log(`[Bot] Virtual camera active! framesSent=${framesSent} (attempt ${attempt})`);
-          break;
-        }
-
-        log(`[Bot] framesSent=0 after attempt ${attempt}, will retry...`);
-
-        if (attempt < MAX_ATTEMPTS) {
-          await new Promise(resolve => setTimeout(resolve, RETRY_INTERVALS[attempt - 1]));
-        } else {
-          log('[Bot] Auto-camera exhausted all retries. Camera may activate on next screen_show command.');
-        }
-      } catch (err: any) {
-        log(`[Bot] Auto-camera attempt ${attempt} failed: ${err.message}`);
-        if (attempt < MAX_ATTEMPTS) {
-          await new Promise(resolve => setTimeout(resolve, RETRY_INTERVALS[attempt - 1]));
-        }
-      }
-    }
-  })();
-
-  log('[Bot] Virtual camera initialization complete');
-}
-
-/**
  * Initialize chat service — always runs so chat read/write works
- * regardless of voiceAgentEnabled.
+ * regardless of bot mode.
  */
 async function initChatService(
   botConfig: BotConfig,
@@ -943,8 +688,9 @@ async function initChatService(
 }
 
 /**
- * Initialize voice agent services (TTS, mic) after the browser and page are ready.
- * Only called when voiceAgentEnabled is true.
+ * Initialize voice agent services (TTS, mic, Redis events) after the browser and page are ready.
+ * Called when voiceAgentEnabled is true. Note: voiceAgentEnabled implies ttsEnabled
+ * but also adds Redis event publishing. Camera is never initialized.
  */
 async function initVoiceAgentServices(
   botConfig: BotConfig,
@@ -1489,7 +1235,7 @@ export async function runBot(botConfig: BotConfig): Promise<void> {// Store botC
     // Use shared browser args so Teams gets the same fake-device flags as Google Meet.
     // This ensures Chromium creates a fake video device that enumerateDevices can see,
     // allowing Teams to enable the camera button and our getUserMedia patch to intercept.
-    const teamsLaunchArgs = getBrowserArgs(!!botConfig.voiceAgentEnabled);
+    const teamsLaunchArgs = getBrowserArgs(!!(botConfig.ttsEnabled || botConfig.voiceAgentEnabled));
 
     try {
       log("Using MS Edge browser for Teams platform");
@@ -1532,27 +1278,15 @@ export async function runBot(botConfig: BotConfig): Promise<void> {// Store botC
       });
     } catch {}
 
-    // Set voice agent flag before virtual camera script so it knows
-    // whether to disable incoming video tracks (saves ~87% CPU per bot).
-    const isVoiceAgentTeams = !!botConfig.voiceAgentEnabled;
-    await context.addInitScript(`window.__vexa_voice_agent_enabled = ${isVoiceAgentTeams};`);
+    // All bots block incoming video to save CPU (~87% reduction per bot).
+    // Camera is NEVER enabled — no virtual camera, no avatar stream.
+    await context.addInitScript(`window.__vexa_voice_agent_enabled = false;`);
 
-    // Only inject virtual camera (avatar streaming) for voice agent bots.
-    // Transcription-only bots get a lightweight video blocker instead.
-    if (isVoiceAgentTeams) {
-      try {
-        await context.addInitScript(getVirtualCameraInitScript());
-        log('[Bot] Virtual camera init script injected (Teams, voice agent mode)');
-      } catch (e: any) {
-        log(`[Bot] Warning: addInitScript failed (Teams): ${e.message}`);
-      }
-    } else {
-      try {
-        await context.addInitScript(getVideoBlockInitScript());
-        log('[Bot] Video block init script injected (Teams, transcription-only mode)');
-      } catch (e: any) {
-        log(`[Bot] Warning: video block addInitScript failed (Teams): ${e.message}`);
-      }
+    try {
+      await context.addInitScript(getVideoBlockInitScript());
+      log('[Bot] Video block init script injected (Teams)');
+    } catch (e: any) {
+      log(`[Bot] Warning: video block addInitScript failed (Teams): ${e.message}`);
     }
 
     page = await context.newPage();
@@ -1566,7 +1300,7 @@ export async function runBot(botConfig: BotConfig): Promise<void> {// Store botC
 
     browserInstance = await chromium.launch({
       headless: false,
-      args: getBrowserArgs(!!botConfig.voiceAgentEnabled),
+      args: getBrowserArgs(!!(botConfig.ttsEnabled || botConfig.voiceAgentEnabled)),
     });
 
     // Create a new page with permissions and viewport for non-Teams
@@ -1579,28 +1313,15 @@ export async function runBot(botConfig: BotConfig): Promise<void> {// Store botC
       }
     });
 
-    // Set voice agent flag before virtual camera script so it knows
-    // whether to disable incoming video tracks (saves ~87% CPU per bot).
-    const isVoiceAgent = !!botConfig.voiceAgentEnabled;
-    await context.addInitScript(`window.__vexa_voice_agent_enabled = ${isVoiceAgent};`);
+    // All bots block incoming video to save CPU (~87% reduction per bot).
+    // Camera is NEVER enabled — no virtual camera, no avatar stream.
+    await context.addInitScript(`window.__vexa_voice_agent_enabled = false;`);
 
-    // Only inject virtual camera (avatar streaming) for voice agent bots.
-    // Transcription-only bots get a lightweight video blocker that stops
-    // incoming video tracks and transceivers to save CPU/memory.
-    if (isVoiceAgent) {
-      try {
-        await context.addInitScript(getVirtualCameraInitScript());
-        log('[Bot] Virtual camera init script injected (voice agent mode)');
-      } catch (e: any) {
-        log(`[Bot] Warning: addInitScript failed: ${e.message}`);
-      }
-    } else {
-      try {
-        await context.addInitScript(getVideoBlockInitScript());
-        log('[Bot] Video block init script injected (transcription-only mode)');
-      } catch (e: any) {
-        log(`[Bot] Warning: video block addInitScript failed: ${e.message}`);
-      }
+    try {
+      await context.addInitScript(getVideoBlockInitScript());
+      log('[Bot] Video block init script injected');
+    } catch (e: any) {
+      log(`[Bot] Warning: video block addInitScript failed: ${e.message}`);
     }
 
     page = await context.newPage();
@@ -1653,17 +1374,8 @@ export async function runBot(botConfig: BotConfig): Promise<void> {// Store botC
     Object.defineProperty(window, "outerHeight", { get: () => 1080 });
   });
 
-  // Only initialize virtual camera and avatar for voice agent bots.
-  // Transcription-only bots skip this entirely to save CPU/memory.
-  if (botConfig.voiceAgentEnabled) {
-    try {
-      await initVirtualCamera(botConfig, page);
-    } catch (err: any) {
-      log(`[Bot] Virtual camera initialization failed (non-fatal): ${err.message}`);
-    }
-  } else {
-    log('[Bot] Skipping virtual camera init (transcription-only mode)');
-  }
+  // Camera is NEVER initialized. All bots run with video blocked.
+  log('[Bot] Virtual camera disabled (all bots run camera-off per spec)');
 
   // Always initialize chat service so chat read/write works for every bot
   try {
@@ -1678,16 +1390,18 @@ export async function runBot(botConfig: BotConfig): Promise<void> {// Store botC
     log('[TTS] Playback service initialized (available for all bots)');
   }
 
-  // Initialize MicrophoneService for TTS-only bots (ttsEnabled without full voiceAgentEnabled).
-  // This allows /speak commands to unmute->speak->mute without the heavy camera/video setup.
-  if (botConfig.ttsEnabled && !botConfig.voiceAgentEnabled) {
+  // Initialize MicrophoneService for any bot with TTS capability.
+  // voiceAgentEnabled is treated as an alias for ttsEnabled (both enable mic + TTS, neither enables camera).
+  const needsTts = !!(botConfig.ttsEnabled || botConfig.voiceAgentEnabled);
+  if (needsTts) {
     if (!microphoneService && page) {
       microphoneService = new MicrophoneService(page, botConfig.platform);
-      log('[TTS] Microphone service ready (TTS-only mode, no camera/video)');
+      log('[TTS] Microphone service ready');
     }
   }
 
-  // Initialize full voice agent services (mic, Redis events, etc.) if enabled
+  // Initialize voice agent services (TTS, Redis events, etc.) if enabled.
+  // voiceAgentEnabled triggers the full service set (TTS + Redis event publisher).
   if (botConfig.voiceAgentEnabled && browserInstance) {
     try {
       await initVoiceAgentServices(botConfig, page, browserInstance);

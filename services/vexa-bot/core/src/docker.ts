@@ -34,6 +34,9 @@ export const BotConfigSchema = z.object({
   voiceAgentEnabled: z.boolean().optional(),
   ttsEnabled: z.boolean().optional(),
   defaultAvatarUrl: z.string().url().optional(),
+  // Independent capability flags
+  videoReceiveEnabled: z.boolean().optional(),
+  cameraEnabled: z.boolean().optional(),
 });
 
 

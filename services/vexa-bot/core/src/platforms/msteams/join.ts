@@ -5,13 +5,13 @@ import {
   teamsContinueButtonSelectors,
   teamsJoinButtonSelectors,
   teamsCameraButtonSelectors,
-  teamsVideoOptionsButtonSelectors,
-  teamsVirtualCameraOptionSelectors,
   teamsNameInputSelectors,
   teamsComputerAudioRadioSelectors,
   teamsDontUseAudioRadioSelectors,
   teamsSpeakerEnableSelectors,
-  teamsSpeakerDisableSelectors
+  teamsSpeakerDisableSelectors,
+  teamsMicMuteSelectors,
+  teamsMicUnmuteSelectors
 } from "./selectors";
 
 async function warmUpTeamsMediaDevices(page: Page): Promise<void> {
@@ -52,7 +52,9 @@ async function waitForTeamsPreJoinReadiness(page: Page, timeoutMs: number): Prom
         'button[aria-label="Turn off camera"]',
         'button[aria-label="Turn camera on"]',
         'button[aria-label="Turn camera off"]',
-        ...teamsVideoOptionsButtonSelectors
+        'button[aria-label*="Open video options"]',
+        'button[aria-label*="Video options"]',
+        'button[aria-label*="Camera options"]'
       ].join(", "))
       .first()
       .isVisible()
@@ -91,90 +93,6 @@ async function waitForTeamsPreJoinReadiness(page: Page, timeoutMs: number): Prom
 
   const finalUrl = page.url();
   log(`⚠️ Timed out waiting for Teams pre-join readiness after ${timeoutMs}ms (url=${finalUrl})`);
-  return false;
-}
-
-async function trySelectCameraFromVideoOptions(page: Page): Promise<boolean> {
-  const videoOptionsBtn = page.locator(teamsVideoOptionsButtonSelectors.join(", ")).first();
-  const optionsVisible = await videoOptionsBtn.isVisible().catch(() => false);
-  if (!optionsVisible) return false;
-
-  try {
-    const label = await videoOptionsBtn.getAttribute("aria-label");
-    await videoOptionsBtn.click({ force: true });
-    log(`ℹ️ Opened Teams video options${label ? ` ("${label}")` : ""}`);
-    await page.waitForTimeout(700);
-  } catch (err: any) {
-    log(`ℹ️ Failed to open Teams video options: ${err?.message || err}`);
-    return false;
-  }
-
-  try {
-    const vexaOption = page.locator(teamsVirtualCameraOptionSelectors.join(", ")).first();
-    const vexaVisible = await vexaOption.isVisible().catch(() => false);
-    if (vexaVisible) {
-      await vexaOption.click({ force: true });
-      log('✅ Selected "Vexa Virtual Camera" in video options');
-      await page.keyboard.press("Escape").catch(() => {});
-      await page.waitForTimeout(600);
-      return true;
-    }
-  } catch {}
-
-  const fallback = await page.evaluate(() => {
-    const normalize = (value: string | null | undefined): string =>
-      (value || "").replace(/\s+/g, " ").trim();
-    const isVisible = (el: Element): boolean => {
-      const node = el as HTMLElement;
-      const style = window.getComputedStyle(node);
-      const rect = node.getBoundingClientRect();
-      return (
-        rect.width > 0 &&
-        rect.height > 0 &&
-        style.visibility !== "hidden" &&
-        style.display !== "none" &&
-        style.opacity !== "0"
-      );
-    };
-
-    const candidates = Array.from(
-      document.querySelectorAll('[role="menuitemradio"], [role="option"], button, [data-tid], [aria-label]')
-    );
-
-    for (const el of candidates) {
-      if (!isVisible(el)) continue;
-      const label = normalize((el as HTMLElement).innerText || el.getAttribute("aria-label"));
-      if (!label) continue;
-      const lower = label.toLowerCase();
-      const isCameraDeviceCandidate =
-        lower.includes("camera") &&
-        !lower.includes("open video options") &&
-        !lower.includes("video options") &&
-        !lower.includes("turn on camera") &&
-        !lower.includes("turn off camera") &&
-        !lower.includes("turn camera on") &&
-        !lower.includes("turn camera off") &&
-        !lower.includes("turn on video") &&
-        !lower.includes("turn off video") &&
-        !lower.includes("no camera");
-      if (!isCameraDeviceCandidate) continue;
-
-      (el as HTMLElement).click();
-      return { selected: true, label };
-    }
-
-    return { selected: false, label: null as string | null };
-  });
-
-  await page.keyboard.press("Escape").catch(() => {});
-  await page.waitForTimeout(600);
-
-  if (fallback.selected) {
-    log(`ℹ️ Selected fallback camera option from video menu: "${fallback.label}"`);
-    return true;
-  }
-
-  log("ℹ️ Video options opened but no camera device option was selectable");
   return false;
 }
 
@@ -296,74 +214,15 @@ export async function joinMicrosoftTeams(page: Page, botConfig: BotConfig): Prom
   // The pre-join screen shows camera toggle, name input, and audio settings.
   // We must configure all of these before clicking "Join now" in Step 6.
 
-  log("Step 3: Camera handling...");
-  if (botConfig.voiceAgentEnabled) {
-    // Voice agent needs camera ON so the virtual camera canvas stream is sent via WebRTC.
-    // The getUserMedia + enumerateDevices patches ensure Teams gets our canvas stream.
-    // Try to turn camera ON if it's off.
-    log("ℹ️ Voice agent enabled — keeping camera ON for virtual camera feed");
-    try {
-      const turnOnBtn = page.locator([
-        'button[aria-label="Turn on video"]',
-        'button[aria-label="Turn on camera"]',
-        'button[aria-label="Turn camera on"]',
-        'button[aria-label="Turn video on"]'
-      ].join(', ')).first();
-      const turnOffBtn = page.locator([
-        'button[aria-label="Turn off video"]',
-        'button[aria-label="Turn off camera"]',
-        'button[aria-label="Turn camera off"]',
-        'button[aria-label="Turn video off"]'
-      ].join(', ')).first();
-      const videoOptionsBtn = page.locator(teamsVideoOptionsButtonSelectors.join(", ")).first();
-
-      let turnOnVisible = await turnOnBtn.isVisible().catch(() => false);
-      let turnOffVisible = await turnOffBtn.isVisible().catch(() => false);
-
-      if (!turnOnVisible && !turnOffVisible) {
-        const selectedFromVideoOptions = await trySelectCameraFromVideoOptions(page);
-        if (selectedFromVideoOptions) {
-          await page.waitForTimeout(800);
-          turnOnVisible = await turnOnBtn.isVisible().catch(() => false);
-          turnOffVisible = await turnOffBtn.isVisible().catch(() => false);
-        }
-      }
-
-      if (turnOnVisible) {
-        await turnOnBtn.click();
-        log("✅ Camera/video turned ON for voice agent");
-        await page.waitForTimeout(1000);
-      } else if (turnOffVisible) {
-        log("ℹ️ Camera/video already ON");
-      } else {
-        const videoOptionsVisible = await videoOptionsBtn.isVisible().catch(() => false);
-        if (videoOptionsVisible) {
-          log("ℹ️ Only video options control is visible; trying keyboard toggle as fallback...");
-          await page.keyboard.press("Control+Shift+O").catch(() => {});
-          await page.waitForTimeout(800);
-          const turnOffAfterShortcut = await turnOffBtn.isVisible().catch(() => false);
-          if (turnOffAfterShortcut) {
-            log("✅ Camera/video turned ON via keyboard shortcut");
-          } else {
-            log("ℹ️ Video options present but no camera ON state detected after fallback");
-          }
-        } else {
-          log("ℹ️ No camera/video button found — may be unavailable in this container");
-        }
-      }
-    } catch (error) {
-      log("ℹ️ Could not enable camera for voice agent");
-    }
-  } else {
-    // Normal bot mode — turn camera off to be unobtrusive
-    try {
-      const cameraButton = page.locator(teamsCameraButtonSelectors[0]);
-      await cameraButton.waitFor({ timeout: 5000 });
-      await cameraButton.click();
-      log("✅ Camera turned off");
-    } catch (error) {
-      log("ℹ️ Camera button not found or already off");
-    }
+  // Camera is ALWAYS off — no virtual camera, no avatar, no canvas stream.
+  log("Step 3: Turning camera off...");
+  try {
+    const cameraButton = page.locator(teamsCameraButtonSelectors[0]);
+    await cameraButton.waitFor({ timeout: 5000 });
+    await cameraButton.click();
+    log("✅ Camera turned off");
+  } catch (error) {
+    log("ℹ️ Camera button not found or already off");
   }
 
   log("Step 4: Trying to set display name...");
@@ -432,6 +291,57 @@ export async function joinMicrosoftTeams(page: Page, botConfig: BotConfig): Prom
     });
   } catch (error: any) {
     log(`ℹ️ Could not enforce Computer audio: ${error.message}. Continuing...`);
+  }
+
+  // Mute microphone before joining (prevents noise from PulseAudio null source).
+  // MicrophoneService will unmute only during /speak commands.
+  log("Step 5b: Muting microphone before join...");
+  try {
+    const unmuteMicBtn = page.locator(teamsMicUnmuteSelectors.join(', ')).first();
+    const alreadyMuted = await unmuteMicBtn.isVisible({ timeout: 1000 }).catch(() => false);
+    let micHandled = false;
+
+    if (alreadyMuted) {
+      log("ℹ️ Microphone already muted (unmute button visible)");
+      micHandled = true;
+    }
+
+    if (!micHandled) {
+      // Try to find the mute toggle button (mic is ON, clicking will mute)
+      const muteMicBtn = page.locator(teamsMicMuteSelectors.join(', ')).first();
+      const muteVisible = await muteMicBtn.isVisible({ timeout: 2000 }).catch(() => false);
+      if (muteVisible) {
+        const label = await muteMicBtn.getAttribute('aria-label') || '';
+        const labelLower = label.toLowerCase();
+        // Reject device dropdown ("Selected microphone: ..., open microphone options")
+        if (labelLower.includes('selected') || labelLower.includes('options') || labelLower.includes('open')) {
+          log(`ℹ️ Matched device dropdown, not mute toggle: "${label}"`);
+          // Don't click — fall through to keyboard shortcut
+        } else if (labelLower.includes('unmute') || labelLower.includes('turn on')) {
+          log("ℹ️ Microphone already muted (label indicates unmute state)");
+          micHandled = true;
+        } else {
+          await muteMicBtn.click();
+          log(`✅ Microphone muted before join (clicked: "${label}")`);
+          micHandled = true;
+        }
+      }
+    }
+
+    if (!micHandled) {
+      // Fallback: use Teams keyboard shortcut Ctrl+Shift+M to toggle mic
+      log("ℹ️ Using Ctrl+Shift+M keyboard shortcut to mute mic...");
+      await page.keyboard.press('Control+Shift+m');
+      await page.waitForTimeout(500);
+      const mutedAfterShortcut = await unmuteMicBtn.isVisible({ timeout: 1000 }).catch(() => false);
+      if (mutedAfterShortcut) {
+        log("✅ Microphone muted via Ctrl+Shift+M shortcut");
+      } else {
+        log("⚠️ Could not confirm mic mute state after shortcut — mic may still be ON");
+      }
+    }
+  } catch {
+    log("ℹ️ Could not mute microphone, continuing...");
   }
 
   log("Step 6: Clicking 'Join now' to enter the meeting...");

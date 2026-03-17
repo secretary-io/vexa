@@ -49,6 +49,21 @@ what, the bot keeps each speaker's WebRTC audio track separate. This gives:
 | **Zoom production** | Self-hosted only | Requires your own Zoom Marketplace app + SDK. Not available on hosted service. Web app mode (Playwright, no SDK) in development. |
 | **Unauthenticated guest only** | By design | Bots join as unauthenticated guests. Meetings requiring org authentication (domain-only Google Meet, enterprise Teams, authenticated Zoom) will reject the bot. Authenticated bot support is on the roadmap. |
 
+### Default behavior (all bots, all platforms)
+
+| Aspect | Default | Override |
+|--------|---------|----------|
+| **Mic** | MUTED on join | Unmuted only during `/speak`, re-muted after |
+| **Camera** | OFF | Never enabled -- no virtual camera, no avatar stream, no canvas |
+| **Incoming video** | DISABLED (`track.enabled=false` via video block script) | -- |
+| **Incoming audio** | Enabled always | -- |
+| **Outgoing video** | Off (video block script, no camera init) | -- |
+| **Audio source** | `/dev/null` | PulseAudio when `tts_enabled` or `voice_agent_enabled` |
+
+`voice_agent_enabled` is treated as an alias for `tts_enabled` for media purposes
+(both enable PulseAudio + mic service, neither enables camera). `voice_agent_enabled`
+additionally initializes the Redis event publisher for agent coordination.
+
 ## How
 
 ### Architecture
