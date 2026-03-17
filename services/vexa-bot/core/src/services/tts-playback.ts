@@ -9,9 +9,13 @@ function setTtsSinkMute(mute: boolean): void {
   try {
     execSync(`pactl set-sink-mute tts_sink ${mute ? 1 : 0}`, { timeout: 2000, stdio: 'ignore' });
     if (!mute) {
-      // Wait 200ms after unmute for audio subsystem to stabilize.
-      // Without this, the first ~200ms of TTS audio is clipped.
-      execSync('sleep 0.2', { timeout: 1000 });
+      // Wait 500ms after unmute for meeting platform to register speaker.
+      // Teams needs ~400-500ms for mic to go hot. First words clipped without this.
+      execSync('sleep 0.5', { timeout: 2000 });
+    } else {
+      // Wait 300ms before muting to let final audio packets reach other participants.
+      // Without this, last words get truncated.
+      execSync('sleep 0.3', { timeout: 2000 });
     }
   } catch {
     // PulseAudio may not be available (e.g. in tests)

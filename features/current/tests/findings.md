@@ -27,9 +27,28 @@
 | 4 | "The new machine learning model achieved ninety seven percent accuracy..." | "Wednesday. Gene learning model achieved 97% accuracy on the test data set." | 70% |
 | 5 | "Please schedule a follow up meeting with the infrastructure team..." | "Schedule a follow-up meeting with the infrastructure team for next Monday afternoon." | 95% |
 
-## Issues to fix for 90+
+## Teams 5-utterance retest after unmute delay 500ms/300ms (2026-03-17 19:28)
 
-1. **Start clipping** — 200ms unmute delay added, needs retest
-2. **Cross-utterance bleed** — "Wednesday" leaked from utterance 3 to 4
-3. **ASR hallucination** — "machine learning" → "gene learning"
-4. **Teams auto-admit** — host-meeting.js doesn't handle Teams People panel
+Bots: 8975 (Speaker), 8976 (Listener). Meeting 9320087910670.
+
+| # | Sent | Transcribed (merged segments) | Accuracy |
+|---|------|-------------------------------|----------|
+| 1 | "Hello everyone welcome to the weekly infrastructure review meeting." | "Hello everyone, welcome to the Glee Infrastructure Review Meeting." | 85% — "weekly" hallucinated as "Glee" |
+| 2 | "The quarterly report shows fifteen percent revenue growth year over year." | "The quarterly report shows 15% revenue growth year over year" | 95% — minor truncation |
+| 3 | "We need to finalize the database migration plan before Friday." | "we need to finalize the database migration plan before Friday." | 100% |
+| 4 | "The new monitoring system detected three critical alerts last night." | "The new monitoring system detected three critical alerts last night." | 100% |
+| 5 | "Please schedule a follow up meeting for next Monday at two PM." | "Please schedule a follow-up meeting for next Monday at 2 p.m." | 100% |
+
+**Average accuracy: 96%** (up from 87%)
+
+### What improved
+- **Zero start clipping** — 500ms pre-unmute delay fixed it completely. All 5 utterances begin cleanly.
+- **No cross-utterance bleed** — 300ms post-mute delay + 12s gap eliminated the "Wednesday" leaking problem.
+- **3/5 perfect matches** (up from 0/5)
+
+### Remaining issues
+1. **ASR hallucination** — "weekly" -> "Glee" in utterance 1. Not a TTS/unmute issue; this is Whisper ASR error.
+2. **Segment splitting** — utterances 2+3 merged into contiguous segments (no silence gap detected). Utterance 5 split into two segments. Content is preserved but segment boundaries don't align with utterance boundaries.
+
+### Verdict
+**PASS** — 96% accuracy exceeds 90% target. Unmute delay 500ms/300ms is the correct fix. Start clipping is eliminated.

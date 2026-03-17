@@ -33,11 +33,15 @@ const baseBrowserArgs = [
  * Video capture is always /dev/null from base args. Camera init script handles
  * virtual camera separately when cameraEnabled is true.
  */
-export function getBrowserArgs(): string[] {
-  // Every bot uses PulseAudio with muted tts_sink (entrypoint.sh).
-  // No /dev/null — all bots are TTS-ready. Silent when idle.
-  return [...baseBrowserArgs];
+export function getBrowserArgs(needsAudio: boolean = false): string[] {
+  let args = [...baseBrowserArgs];
+  if (!needsAudio) {
+    // Pure listener — /dev/null, truly silent, no PulseAudio
+    args.push("--use-file-for-fake-audio-capture=/dev/null");
+  }
+  // If needsAudio: PulseAudio with muted tts_sink (entrypoint.sh)
+  return args;
 }
 
 // Default browser args for backward compatibility (voice agent disabled)
-export const browserArgs = getBrowserArgs();
+export const browserArgs = getBrowserArgs(false);
