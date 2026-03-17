@@ -728,15 +728,11 @@ export async function startTeamsRecording(page: Page, botConfig: BotConfig): Pro
                 (window as any).logBot(`🗑️ [Unified] Removed: ${identity.name} (ID: ${identity.id})`);
               }
 
-              // Track speaker events for alone-timeout — if anyone spoke, we're not alone
-              (window as any).__vexaSpeakerEventCount = 0;
-
               function emitEvent(state: SpeakingState, identity: ParticipantIdentity) {
                 if (state === 'unknown') {
                       return;
                     }
 
-                (window as any).__vexaSpeakerEventCount++;
                 const eventType = state === 'speaking' ? 'SPEAKER_START' : 'SPEAKER_END';
                 const emoji = state === 'speaking' ? '🎤' : '🔇';
 
@@ -1112,15 +1108,9 @@ export async function startTeamsRecording(page: Page, botConfig: BotConfig): Pro
                   }
                 }
 
-                // Bot is "alone" only if participant count is 0 AND no speaker events received.
-                // Teams participant counting requires People panel open (ARIA menuitems).
-                // Speaker events are more reliable — if anyone spoke, we're not alone.
-                const hasReceivedSpeakerEvents = (window as any).__vexaSpeakerEventCount > 0;
-                const isActuallyAlone = currentParticipantCount === 0 && !hasReceivedSpeakerEvents;
-
-                if (isActuallyAlone) {
+                if (currentParticipantCount === 0) {
                   aloneTime++;
-
+                  
                   // Determine timeout based on whether speakers have been identified
                   const currentTimeout = speakersIdentified ? everyoneLeftTimeoutSeconds : startupAloneTimeoutSeconds;
                   const timeoutDescription = speakersIdentified ? "post-speaker" : "startup";
@@ -1172,16 +1162,11 @@ export async function startTeamsRecording(page: Page, botConfig: BotConfig): Pro
             };
 
             // Initialize Teams-specific speaker detection
-            try {
-              initializeTeamsSpeakerDetection(audioService, botConfigData);
-            } catch (speakerDetErr: any) {
-              (window as any).logBot?.(`[Teams Recording] Speaker detection init error (non-fatal): ${speakerDetErr?.message || speakerDetErr}`);
-            }
-
+            initializeTeamsSpeakerDetection(audioService, botConfigData);
+            
             // Setup Teams meeting monitoring
             setupTeamsMeetingMonitoring(botConfigData, audioService, resolve);
           }).catch((err: any) => {
-            (window as any).logBot?.(`[Teams Recording] Promise chain error: ${err?.message || err}`);
             reject(err);
           });
 
