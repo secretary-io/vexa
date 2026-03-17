@@ -291,3 +291,5 @@ Each step must complete before the next starts. No parallel assumptions.
 - **Verify, don't assume.** "Bot says admitted" ≠ admitted. "3 audio elements found" ≠ receiving remote audio. Always verify from both sides of an edge.
 - **False positive admission is the worst bug.** The bot silently does nothing, reports success, produces zero results. Check from the host side.
 - **Debug the right layer.** We spent time investigating PulseAudio, Chrome args, and audio thresholds — when the real problem was the bot was never admitted. Start with the simplest explanation.
+- **Detect dead ends early.** If you're fighting infrastructure (PulseAudio, SFU, audio injection) to do something the product already does (TTS), stop. Ask: "does the product already have this capability?" If yes, use it. We spent hours trying to inject audio externally when the bot's TTS pipeline already speaks in meetings.
+- **"I need to make X work" vs "I need X to happen."** Focus on the outcome, not the mechanism. We needed "bot speaks in meeting" — not "PulseAudio pipe-source feeds Chrome fake-capture." The TTS endpoint already delivers the outcome.

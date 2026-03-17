@@ -29,29 +29,47 @@ Every product feature needs a bot in a meeting to test against. Without this res
 
 **If any guarantee can't be met → FAIL, not READY.**
 
-### Single sequential process
+### Two-bot pattern
 
-No inter-agent communication mid-flow. One agent does everything:
+The SFU needs bidirectional audio to forward. One bot speaks, the other listens.
+
+**Speaker bot** — `voice_agent_enabled: true`, plays WAV through `tts_sink`. This bot IS a meeting participant that speaks. The SFU hears it as real audio.
+
+**Listener bot** — `voice_agent_enabled: true`, joins same meeting, captures and transcribes what the speaker bot says.
+
+The host browser just admits both bots. It doesn't need to produce audio.
+
+### Sequential delivery process
 
 ```
 1. Clean up stale bots
 2. Create meeting (CDP → host browser)
-3. Ensure 48kHz stereo WAV exists in host container
-4. Host joins meeting, mic unmuted
-5. Launch bot: POST /bots with voice_agent_enabled:true
-6. Wait for bot in lobby (poll host People panel)
-7. Admit bot (click Admit from host CDP)
-8. Verify host side: bot in "In the meeting" section
-9. Verify bot side: NEW SPEAKER events within 15s
-10. Output: READY
+3. Host joins meeting
+4. Launch SPEAKER bot: POST /bots with voice_agent_enabled:true
+5. Wait for speaker bot in lobby → host admits via CDP
+6. Inject audio into speaker bot's tts_sink (WAV → paplay --device=tts_sink)
+7. Verify speaker bot is speaking (host hears audio / SFU sees outbound packets)
+8. Launch LISTENER bot: POST /bots with voice_agent_enabled:true (same meeting)
+9. Wait for listener bot in lobby → host admits via CDP
+10. Verify listener bot receives audio: NEW SPEAKER events in logs
+11. Output: READY speaker_bot=X listener_bot=Y meeting_id=Z
 ```
+
+### Scenario simulation
+
+By controlling what the speaker bot says, we simulate any meeting:
+- Play alice.wav → verify "Alice" transcription
+- Play alice.wav then bob.wav → verify speaker switch
+- Play overlapping audio → test attribution accuracy
+- Play Russian audio → test language detection
+- Play rapid-overlap scenario → test ring buffer
 
 ### Multiple resources
 
 Can deliver multiple simultaneously:
-- Bot in Google Meet + Bot in Teams meeting
-- 5 bots in 5 different meetings (batch testing)
-- Host + 3 attendance bots (multi-participant)
+- 2 speaker bots + 1 listener → multi-speaker meeting
+- Speaker in Google Meet + Speaker in Teams → cross-platform test
+- 5 meetings with 2 bots each → batch testing
 
 Each resource is independent with its own READY state.
 

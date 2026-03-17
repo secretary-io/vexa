@@ -14,9 +14,9 @@
 
 **Overall: 53/100** — Mock works. Real meetings blocked by SFU audio forwarding issue.
 
-## Blocking issue: SFU audio forwarding
+## Approach change: TTS, not external audio injection
 
-Google Meet SFU forwards 0 audio packets to bot when Chrome has `--use-file-for-fake-audio-capture=/dev/null`. The bot MUST use `voice_agent_enabled: true` to get PulseAudio. **UNVERIFIED** — this is the single most important test to run next.
+~~SFU audio forwarding~~ was the wrong problem. Bots speak via built-in TTS pipeline (`voice_agent_enabled: true`). No external audio injection needed. See `features/tts-meeting/` for conversation orchestration.
 
 ## Dependency certainty caps
 
