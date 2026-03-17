@@ -1,6 +1,31 @@
 # Shared Agent Protocol
 
-All testing agents in this repo follow this protocol. Each agent's CLAUDE.md defines what's local (scope, gate, dependencies). This file defines the shared process.
+All agents in this repo follow this protocol. Each agent's CLAUDE.md defines what's local (scope, gate, dependencies). This file defines the shared process.
+
+## Features
+
+`features/` contains specialist agents. Each one owns a narrow flow with its own certainty ladder.
+
+**Properties of a feature:**
+- **Narrow scope** — one flow, one responsibility
+- **Own certainty ladder** — specific gates from 0 → 99 with evidence at each level
+- **Stackable** — compose sequentially (browser-control → realtime-transcription) or in parallel (webhooks + token-scoping)
+- **Self-contained** — CLAUDE.md, README.md, tests/findings.md, optional scripts/commands
+- **Dependencies** — a feature can depend on another feature's output. The dependent waits for `READY` before starting.
+
+Features can be product features (realtime-transcription), infrastructure (browser-control), or cross-cutting (multi-platform). The name doesn't matter — what matters is narrow scope + own certainty ladder.
+
+**System certainty = min of stacked features in the critical path.**
+
+Example: browser-control at 80 + google-meet RT at 90 = end-to-end certainty is 80 (bottleneck is browser-control).
+
+**Stacking pattern:**
+```
+feature A (delivers environment) → feature B (uses environment, delivers result)
+                                        ↓
+                              feature C (uses result, delivers verification)
+```
+Each feature runs only after its dependency outputs `READY`. No parallel assumptions on dependent features.
 
 ## Phases
 
@@ -234,9 +259,35 @@ No inconsistencies found.
 - **Log every finding:** `DOCS: README claims PORT=8085 but code defaults to 8056 — fixing README`
 - **Docs gate is not optional.** If you skip it, your overall gate is FAIL.
 
+## Coordination protocol
+
+When multiple agents work together on a flow (e.g., host browser + bot), they must verify each handoff, not just act.
+
+**Pattern: act → verify → signal**
+- Host agent: click admit → **verify bot moved from "Waiting" to "In the meeting"** → signal "admitted"
+- Bot agent: detect admission → **verify by checking for remote audio (not just UI buttons)** → proceed
+
+**Don't trust self-reports.** A bot saying "I'm admitted" doesn't mean it's admitted. Verify from the other side. If the host sees the bot in lobby, the bot is in lobby — regardless of what the bot's admission detection says.
+
+**False positives are worse than false negatives.** A bot that thinks it's in the meeting but isn't will silently produce zero results. A bot that waits in lobby and reports "not admitted" is at least honest.
+
+**Orchestration order matters:**
+1. Create meeting (host)
+2. Start audio playback (host)
+3. Launch bot (orchestrator)
+4. Bot reaches lobby (bot reports, host verifies)
+5. Host admits (host acts, host verifies bot moved to "In the meeting")
+6. Bot detects real admission (bot verifies remote audio exists)
+7. Wait for transcription (orchestrator checks both sides)
+
+Each step must complete before the next starts. No parallel assumptions.
+
 ## Lessons
 
 - Don't stack workarounds. Find the root cause, fix it, remove anything else you added along the way.
 - Don't debug outside your scope. If the problem is downstream, report it and stop.
 - Mock must match reality. When building mocks, research the real thing first (ask the human for access if needed).
 - Test the write path, not just the read path. Verifying old data exists is not the same as verifying new data gets created.
+- **Verify, don't assume.** "Bot says admitted" ≠ admitted. "3 audio elements found" ≠ receiving remote audio. Always verify from both sides of an edge.
+- **False positive admission is the worst bug.** The bot silently does nothing, reports success, produces zero results. Check from the host side.
+- **Debug the right layer.** We spent time investigating PulseAudio, Chrome args, and audio thresholds — when the real problem was the bot was never admitted. Start with the simplest explanation.

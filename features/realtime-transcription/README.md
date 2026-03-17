@@ -165,9 +165,29 @@ Google Meet gives isolated per-speaker audio -- no diarization needed, overlappi
 - [WebSocket API](../../docs/websocket.mdx)
 - [Concepts](../../docs/concepts.mdx)
 
+### State Detection Reliability
+
+Certainty is capped by state detection accuracy. If the bot doesn't know its state, no pipeline fix matters.
+
+| State | Current reliability | Why | Caps certainty at |
+|-------|-------------------|-----|------------------|
+| In lobby | ~80% | Waiting room text selectors mostly work | 80 |
+| Admitted | **~50%** | False positives — UI indicators (Leave button, toolbar) visible in lobby too | **50** |
+| Hearing remote audio | ~95% | maxVal > 0.005 is reliable WHEN actually admitted | 95 |
+| Speaker identified | ~90% (mock) | Voting/locking works on mock, untested on real | 90 |
+| Alone in meeting | ~70% | Participant counting excludes bot but may miss host | 70 |
+
+**Admission is the bottleneck.** Everything downstream depends on being actually admitted. False positive admission silently produces zero results — bot captures silence from local self-view, not remote audio.
+
+**Reliable admission signal:** Remote audio arriving (maxVal > 0.005). If audio elements exist but all silent for >10s → bot is NOT admitted.
+
+**Verify from both sides:** Bot detects admission AND host confirms bot is in "In the meeting" section of People panel.
+
 ### Known Limitations
 
+- **Admission false positives (CRITICAL):** Bot reports "admitted" while still in lobby. UI indicators aren't specific enough. See google-meet/CLAUDE.md for details.
 - First few seconds of a new speaker may show as empty until speaker identity locks (3 votes needed)
+- Teams: first ~1.3s of each speaker turn misattributed due to 200ms debounce + 1s DOM signal lag. Ring buffer (BUFFER_PROPOSAL.md) mitigates this.
 - Teams mixed audio means overlapping speech is duplicated to all active speakers' buffers
 - Language detection with probability < 0.3 discards the segment entirely (false negatives possible for rare languages)
 - Whisper inference adds 1-3s latency per submission on top of the 2s submit interval

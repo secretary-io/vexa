@@ -43,12 +43,33 @@ Bot joins Google Meet mock (3 speakers: Alice, Bob, Carol) -> TranscriptionClien
 4. Check Redis: `XLEN transcription_segments`, `HGETALL meeting:{id}:segments`
 5. Check REST: `GET /transcripts/{meeting_id}` -- verify 3 speakers present
 
+## Testing on real meetings
+
+When browser-control provides a real meeting URL (`MEETING_READY:<url>`):
+
+1. **Launch bot with `voice_agent_enabled: true`:**
+```bash
+curl -s -X POST http://localhost:8056/bots \
+  -H "X-API-Key: <token>" \
+  -H "Content-Type: application/json" \
+  -d '{"platform":"google_meet","native_meeting_id":"<code>","voice_agent_enabled":true}'
+```
+WITHOUT `voice_agent_enabled: true`, the bot uses `--use-file-for-fake-audio-capture=/dev/null` which tells Google's SFU "no audio" → SFU forwards 0 packets → bot hears nothing.
+
+2. Wait for bot to reach lobby, signal: `BOT_IN_LOBBY`
+3. Browser-control admits, signals: `BOT_ADMITTED`
+4. Verify remote audio: `NEW SPEAKER` events in bot logs (maxVal > 0.005)
+5. Wait 30-45s for transcription
+6. Verify: `GET /transcripts` returns segments with text
+
 ## Diagnostic hints
 
 - **No media elements found:** Mock meeting audio not playing, or `<audio>` elements not yet in DOM. Check mock page serves audio correctly.
 - **Speaker identity doesn't lock:** Multiple speakers talking simultaneously in mock (no single-speaker window for voting). Check mock has non-overlapping speech segments.
 - **Transcription returns empty:** Audio is silence (below 0.005 threshold), or transcription-service is down. Check `docker logs transcription-service`.
 - **GC kills audio:** `window.__vexaAudioStreams` not populated. Check `startPerSpeakerAudioCapture()` ran after admission.
+- **Bot reports admitted but 0 audio:** FALSE POSITIVE. Check from host side — is bot really in "In the meeting"? If not, admission detection failed. If yes, check `voice_agent_enabled` — without it, SFU won't forward audio.
+- **SFU 0 inbound packets:** Bot has `--use-file-for-fake-audio-capture=/dev/null`. Must use `voice_agent_enabled: true`.
 
 ## Critical findings
 
