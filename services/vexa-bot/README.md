@@ -15,15 +15,11 @@ what, the bot keeps each speaker's WebRTC audio track separate. This gives:
 
 ## What
 
-### Documentation
-- [Bot Overview](../../docs/bot-overview.mdx)
-- [Meeting IDs](../../docs/meeting-ids.mdx)
-
 - Joins Google Meet, Teams, and Zoom via browser automation (Playwright).
 - Per-speaker audio capture: each participant = separate audio stream.
 - Screen share tracks (unmapped to a participant tile) labeled "Presentation".
 - Silero VAD filters silence before transcription (saves compute).
-- Direct HTTP POST to [transcription-service](../transcription-service/README.md).
+- Direct HTTP POST to transcription-service (no WhisperLive dependency).
 - Per-speaker language detection: auto-detect on first chunk, lock language
   after high-confidence detection so subsequent chunks skip detection overhead.
 - Confirmation-based buffer: resubmits full buffer every 2s, publishes
@@ -31,58 +27,13 @@ what, the bot keeps each speaker's WebRTC audio track separate. This gives:
   Confirmed segments (`completed: true`) replace drafts after 2 consecutive
   matching transcriptions. Wall-clock hard cap at 10s forces flush.
 - Hallucination filter: known junk phrases + repetition detection.
-  Phrase lists at `core/src/services/hallucinations/`.
+  Shared phrase lists at `services/WhisperLive/hallucinations/`.
 - Redis output: XADD to streams (persistence) + PUBLISH to channels
   (real-time dashboard).
 - Speaker identity: one-time DOM name resolution per participant, cached.
   Google Meet uses participant tile DOM selectors. Teams uses
   RTCPeerConnection track metadata.
-- Recording: audio file capture + upload to storage via [bot-manager](../bot-manager/README.md).
-
-### Known limitations
-
-| Area | Status | Detail |
-|------|--------|--------|
-| **Certainty** | HIGH | Per-speaker pipeline well documented |
-| **Google Meet failures** | Known | 7.8% failure rate — join-stage "No active media elements" error. |
-| **Teams regressions** | Active | Current prod works (0% fail), but new code has open issues (#171, #189, #190, #191). |
-| **Zoom production** | Self-hosted only | Requires your own Zoom Marketplace app + SDK. Not available on hosted service. Web app mode (Playwright, no SDK) in development. |
-| **Unauthenticated guest only** | By design | Bots join as unauthenticated guests. Meetings requiring org authentication (domain-only Google Meet, enterprise Teams, authenticated Zoom) will reject the bot. Authenticated bot support is on the roadmap. |
-
-### Bot Capability Flags
-
-Each capability is an independent flag. No bundling.
-
-| Capability | Flag | Default | Description |
-|-----------|------|---------|-------------|
-| Transcribe | `transcribe_enabled` | `true` | Audio capture, per-speaker pipeline, save to DB |
-| Record audio | `recording_enabled` | `true` | MediaRecorder, save audio file |
-| Speaker metadata | (always on) | ALWAYS | Speaker events, timestamps -- needed for post-meeting pipeline |
-| TTS (speak) | `tts_enabled` | `false` | PulseAudio gain=0 idle, gain=1 during /speak only |
-| Incoming video | `video_receive_enabled` | `false` | Receive+decode video from participants |
-| Camera | `camera_enabled` | `false` | Outgoing virtual camera/avatar |
-
-Rules:
-- Each flag is independent. `tts_enabled` does NOT enable camera. `video_receive_enabled` does NOT enable mic.
-- Default bot = transcribe + record + speaker metadata. Everything else OFF.
-- `voice_agent_enabled` is **DEPRECATED** -- treat as alias for `tts_enabled: true`. NO camera.
-- PulseAudio only when `tts_enabled` (or deprecated `voice_agent_enabled`). Otherwise `/dev/null` (silence).
-- PulseAudio gain=0 when idle, gain=1 during /speak. No meeting UI mic mute needed.
-- Video block script (`getVideoBlockInitScript`) runs for ALL bots unless `video_receive_enabled`.
-- Virtual camera init only when `camera_enabled: true`.
-- Speaker metadata recording ALWAYS on -- never gated behind any flag.
-- UNIFIED across ALL platforms.
-
-### Default behavior (all bots, all platforms)
-
-| Aspect | Default | Override |
-|--------|---------|----------|
-| **Mic** | MUTED on join | Unmuted only during `/speak`, re-muted after |
-| **Camera** | OFF | `camera_enabled: true` enables virtual camera/avatar |
-| **Incoming video** | DISABLED (`track.enabled=false` via video block script) | `video_receive_enabled: true` skips video block |
-| **Incoming audio** | Enabled always | -- |
-| **Outgoing video** | Off (video block script, no camera init) | `camera_enabled: true` |
-| **Audio source** | `/dev/null` | PulseAudio when `tts_enabled`, `voice_agent_enabled`, or `camera_enabled` |
+- Recording: audio file capture + upload to storage via bot-manager.
 
 ## How
 
@@ -139,7 +90,7 @@ make rebuild                 # after editing TS (~10s, no image rebuild)
 |-----------------------------|-------------------------------------------------|
 | `BOT_CONFIG`                | JSON with full bot config (platform, meetingUrl, botName, meeting_id, redisUrl, automaticLeave) |
 | `TRANSCRIPTION_SERVICE_URL` | HTTP URL of transcription-service endpoint       |
-| `REDIS_URL`                 | [Redis](../redis.md) connection URL              |
+| `REDIS_URL`                 | Redis connection URL                             |
 | `ZOOM_CLIENT_ID`            | Zoom SDK client ID (Zoom only)                   |
 | `ZOOM_CLIENT_SECRET`        | Zoom SDK client secret (Zoom only)               |
 
@@ -184,15 +135,15 @@ core/src/platforms/hot-debug.sh
 
 ## Supported Platforms
 
-| Platform         | Browser            | Audio Capture                                   | Speaker Identity                                    |
-|------------------|--------------------|------------------------------------------------|-----------------------------------------------------|
-| Google Meet      | Chrome + Stealth   | Per-element `<audio>`/`<video>` streams (one per participant) | Speaking-indicator correlation + voting/locking: correlates DOM speaking indicators with audio tracks, votes on matches, locks permanently after threshold |
-| Microsoft Teams  | MS Edge (required) | Single mixed RTCPeerConnection stream, DOM-routed by speaker events | DOM traversal + voting/locking: identifies active speaker from DOM, routes mixed audio segments to the correct speaker via the same vote/lock system |
-| Zoom (self-hosted only) | None (native SDK)  | SDK raw audio callback or PulseAudio fallback   | SDK participant metadata. Requires own Marketplace app. Web app mode in dev. |
+| Platform         | Browser            | Audio Capture                                   |
+|------------------|--------------------|------------------------------------------------|
+| Google Meet      | Chrome + Stealth   | DOM `<audio>`/`<video>` elements                |
+| Microsoft Teams  | MS Edge (required) | RTCPeerConnection hook intercepts WebRTC tracks |
+| Zoom             | None (native SDK)  | SDK raw audio callback or PulseAudio fallback   |
 
 All platforms feed into the same per-speaker pipeline: tracks discovered,
-tagged with participant identity (via voting/locking in `speaker-identity.ts`),
-filtered through VAD, buffered, transcribed, and published to Redis.
+tagged with participant identity, filtered through VAD, buffered, transcribed,
+and published to Redis.
 
 ## Redis Output
 
@@ -224,7 +175,7 @@ redis-cli PUBLISH bot_commands:meeting:123 '{"action":"leave"}'
 redis-cli PUBLISH bot_commands:meeting:123 '{"action":"reconfigure","language":"es"}'
 ```
 
-Status callbacks via HTTP POST to [bot-manager](../bot-manager/README.md): `joining`, `awaiting_admission`,
+Status callbacks via HTTP POST to bot-manager: `joining`, `awaiting_admission`,
 `active`, `completed`, `failed`.
 
 ## Project Structure
@@ -266,9 +217,3 @@ and place under `core/src/platforms/zoom/native/zoom_meeting_sdk/`.
 ```bash
 ls core/src/platforms/zoom/native/zoom_meeting_sdk/libmeetingsdk.so
 ```
-
-## Public Docs
-
-- [Google Meet](https://docs.vexa.ai/platforms/google-meet)
-- [Microsoft Teams](https://docs.vexa.ai/platforms/microsoft-teams)
-- [Zoom](https://docs.vexa.ai/platforms/zoom)

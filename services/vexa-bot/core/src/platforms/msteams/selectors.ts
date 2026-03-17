@@ -309,28 +309,6 @@ export const teamsSpeakerDisableSelectors: string[] = [
   'button:has-text("Speaker is on")'
 ];
 
-// Teams pre-join microphone toggle selectors
-// IMPORTANT: Do NOT use broad selectors like [aria-label*="Microphone"] or [aria-label*="Mic"]
-// because they match the device dropdown ("Selected microphone: VirtualMicrophone, open microphone options").
-// The actual mute toggle has specific labels like "Mute microphone" or "Mute".
-export const teamsMicMuteSelectors: string[] = [
-  // Specific mute labels (mic is ON, clicking will mute)
-  'button[aria-label="Mute microphone"]',
-  'button[aria-label="Mute"]',
-  'button[aria-label*="Turn off microphone"]',
-  'button[aria-label*="Turn microphone off"]',
-  // Exact "Microphone" (not substring — avoids "Selected microphone: ...")
-  'button[aria-label="Microphone"]',
-];
-
-export const teamsMicUnmuteSelectors: string[] = [
-  // Specific unmute labels (mic is OFF, clicking will unmute)
-  'button[aria-label="Unmute microphone"]',
-  'button[aria-label="Unmute"]',
-  'button[aria-label*="Turn on microphone"]',
-  'button[aria-label*="Turn microphone on"]',
-];
-
 export const teamsNameInputSelectors: string[] = [
   'input[placeholder*="name"]',
   'input[placeholder*="Name"]',

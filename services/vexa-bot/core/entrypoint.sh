@@ -29,10 +29,6 @@ echo "[Entrypoint] Creating virtual microphone from TTS sink monitor..."
 pactl load-module module-remap-source master=tts_sink.monitor source_name=virtual_mic source_properties=device.description="VirtualMicrophone" 2>/dev/null || true
 pactl set-default-source virtual_mic 2>/dev/null || true
 
-# Mute TTS sink on startup — no noise until TTS playback explicitly unmutes
-echo "[Entrypoint] Muting TTS sink on startup..."
-pactl set-sink-mute tts_sink 1 2>/dev/null || true
-
 # Configure ALSA to route through PulseAudio
 echo "[Entrypoint] Configuring ALSA to use PulseAudio..."
 mkdir -p /root
