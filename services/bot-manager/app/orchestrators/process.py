@@ -171,6 +171,8 @@ async def start_bot_container(
     voice_agent_enabled: Optional[bool] = None,
     tts_enabled: Optional[bool] = None,
     default_avatar_url: Optional[str] = None,
+    video_receive_enabled: Optional[bool] = None,
+    camera_enabled: Optional[bool] = None,
     agent_enabled: Optional[bool] = None
 ) -> Optional[Tuple[str, str]]:
     """Start a bot as a Node.js child process.
@@ -247,6 +249,10 @@ async def start_bot_container(
         bot_config["voiceAgentEnabled"] = bool(voice_agent_enabled)
     if tts_enabled is not None:
         bot_config["ttsEnabled"] = bool(tts_enabled)
+    if video_receive_enabled is not None:
+        bot_config["videoReceiveEnabled"] = bool(video_receive_enabled)
+    if camera_enabled is not None:
+        bot_config["cameraEnabled"] = bool(camera_enabled)
     if default_avatar_url:
         bot_config["defaultAvatarUrl"] = default_avatar_url
 

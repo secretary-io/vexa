@@ -898,6 +898,8 @@ async def request_bot(
             zoom_obf_token=zoom_obf_token_to_use,
             voice_agent_enabled=req.voice_agent_enabled,
             tts_enabled=req.tts_enabled,
+            video_receive_enabled=req.video_receive_enabled,
+            camera_enabled=req.camera_enabled,
             default_avatar_url=req.default_avatar_url,
             agent_enabled=req.agent_enabled,
         )

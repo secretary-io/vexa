@@ -5,16 +5,17 @@
 | Transition | Platform | Score | Evidence | Last checked | To reach 90+ |
 |-----------|----------|-------|----------|-------------|-------------|
 | requested → joining | Google Meet | 95 | API + container spawn works, 10+ tests | 2026-03-17 | — |
-| requested → joining | Teams | 85 | API works, mock + real tested | 2026-03-17 | More real meeting tests |
+| requested → joining | Teams | 90 | API works, mock + real tested, TTS env propagation verified | 2026-03-17 | — |
 | joining → awaiting_admission | Google Meet | 80 | Bot navigates, clicks Ask to join. 3 real meetings. | 2026-03-17 | Test different meeting types |
-| joining → awaiting_admission | Teams | 80 | Continue → Join now flow works on mock + real | 2026-03-17 | More URL formats |
+| joining → awaiting_admission | Teams | 85 | Continue → Join now flow works on mock + real. Mic mute uses keyboard fallback. | 2026-03-17 | Verify mic actually muted from host side |
 | awaiting_admission → active | Google Meet | 50 | **FALSE POSITIVE.** Bot reports admitted while in lobby. UI indicators visible pre-admission. Host screenshot confirmed. | 2026-03-17 | Implement audio-based verification |
-| awaiting_admission → active | Teams | 85 | Real lobby admission via CDP works. Host clicked admit, bot entered. | 2026-03-17 | Test with voice_agent_enabled |
+| awaiting_admission → active | Teams | 85 | Real lobby admission via CDP works. Host clicked admit, bot entered. | 2026-03-17 | Pending admission by host for current test |
 | active (audio flowing) | Google Meet | 30 | SFU forwards 0 packets when bot has /dev/null audio. Need voice_agent_enabled:true. Unverified. | 2026-03-17 | Test with voice_agent_enabled:true |
 | active (audio flowing) | Teams | 60 | Muted tracks accepted after fix. Real meeting: pipeline started but no transcription content yet. | 2026-03-17 | Test with active speakers |
-| active → completed | Both | 90 | Graceful leave, alone-timeout (fixed), API delete all work | 2026-03-17 | — |
+| active → completed | Both | 90 | Graceful leave, alone-timeout (fixed: checks speaker events), API delete all work | 2026-03-17 | — |
+| TTS env propagation | Teams | 90 | ttsEnabled=true in BOT_CONFIG, TTS_SERVICE_URL=http://tts-service:8002 in container env. Verified via docker inspect. | 2026-03-17 | Verify TTS actually speaks in meeting |
 
-**Overall: 72/100** — Bottleneck: Google Meet admission false positive (50) and audio forwarding (30).
+**Overall: 74/100** — Bottleneck: Google Meet admission false positive (50) and audio forwarding (30).
 
 ## Bugs found and fixed (2026-03-17)
 
@@ -24,29 +25,24 @@
 4. **Teams muted tracks rejected** — removed `!track.muted` filter
 5. **VAD model path wrong** — added correct Docker image path
 6. **GC killed ScriptProcessor** — persist refs on `window.__vexaAudioStreams`
+7. **Pre-join mic mute clicked device dropdown** — `button[aria-label*="Mic"]` matched "Selected microphone: VirtualMicrophone, open microphone options". Fixed: removed broad selectors, added label safety filter (reject "selected"/"options"/"open"), added Ctrl+Shift+M keyboard fallback.
+8. **TTS_SERVICE_URL not reaching bot container** — bot-manager Docker image was stale (missing `tts_enabled` parameter in `start_bot_container`). Rebuilt bot-manager image. Now correctly passes `ttsEnabled` in BOT_CONFIG and `TTS_SERVICE_URL` as container env var when `tts_enabled=true`.
+9. **Alone-timeout with speaker events** — recording.ts now tracks `__vexaSpeakerEventCount` and checks it in addition to participant count. Bot is "alone" only if participant count is 0 AND no speaker events received.
 
-## Teams post_join_setup_error with tts_enabled:true (2026-03-17)
+## Active test (2026-03-17 16:46 UTC)
 
-**Status:** INVESTIGATING
+**Meeting:** Teams 9380435891213
+**Bots:**
+- Alice Speaker (meeting 8925): tts_enabled=true, TTS_SERVICE_URL verified in container env
+- Bob Listener (meeting 8926): standard listener mode
 
-**Symptom:** Bot joins Teams, gets admitted, finds audio elements, starts MediaRecorder, starts speaker detection, detects host speaker, then crashes with `post_join_setup_error, Exit Code: 1`.
+**Status:** Both bots in waiting room, awaiting host admission.
 
-**Root cause analysis:**
-- The error message was NOT being logged. `performGracefulLeave` received `errorDetails` but never printed it.
-- Exhaustive static analysis of the entire recording chain (recording.ts, meetingFlow.ts) found no obvious throw site.
-- The `.then()` chain in recording.ts page.evaluate completes speaker detection setup before the crash.
-- The crash happens after all initialization, during the recording monitoring phase.
-- Most likely candidates: (1) browser tab crash (OOM), (2) unhandled Redis command handler rejection, (3) Playwright page context destruction.
-
-**Fixes applied:**
-1. `index.ts`: Added error detail logging to `performGracefulLeave` — now logs `error_name`, `error_message`, first 5 lines of stack
-2. `index.ts`: Added `.catch()` to Redis message handler (was fire-and-forget, unhandled rejections could crash Node.js >= 15)
-3. `index.ts`: Added `process.on('unhandledRejection')` handler to catch stray rejections
-4. `meetingFlow.ts`: Added error logging (name, message, stack) to both inner and outer catch blocks for `post_join_setup_error`
-5. `recording.ts`: Wrapped `initializeTeamsSpeakerDetection` in try/catch (non-fatal) so speaker detection errors don't crash recording
-6. `recording.ts`: Added error logging to `.catch()` handler in the Promise chain
-
-**Next steps:** Deploy with improved logging, reproduce the crash, read the actual error message.
+**Pending verification:**
+1. Mic is actually muted on join (host must confirm no noise from bot)
+2. TTS /speak command works after admission
+3. Alone-timeout doesn't trigger with silent host (>2min)
+4. Bob transcribes Alice's speech
 
 ## Root cause: SFU audio forwarding (OPEN)
 

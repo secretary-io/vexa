@@ -72,3 +72,53 @@ With passcode: `teams.live.com/meet/<id>?p=<code>` -> launcher -> light-meetings
 - All previous PASS results confirmed still passing
 - Previous SURPRISING on POST /bots Zoom still reproduces identically
 - Previous DEGRADED on curl-in-container still applies (no curl in bot-manager image)
+
+---
+
+# Bot Lifecycle Findings - 2026-03-17
+
+## Test: Teams bot crash after admission
+
+### Setup
+- Meeting: https://teams.live.com/meet/9380435891213?p=TDTR5kxMos4ATtzbrw
+- Bot ID: 8903, Container: vexa-bot-8903-455aa0d2
+- Strategy: Pre-attached log tailing to capture crash output before container dies
+
+### Result: NO CRASH OBSERVED
+
+The Teams bot completed the full lifecycle successfully:
+1. **Launch** - Bot created and container started
+2. **Pre-join** - Navigated to Teams, found pre-join controls, configured virtual camera
+3. **Join** - Clicked join, status changed to `joining`
+4. **Admission** - Host (Dima) admitted the bot
+5. **Active** - Status changed to `active`, post-join setup completed
+6. **Running** - Stable for 6+ minutes with no errors
+
+### What worked:
+- PulseAudio + virtual microphone setup
+- Redis connection and session management
+- Browser navigation through Teams launcher flow
+- Virtual camera injection via `getUserMedia` + `RTCPeerConnection` patching
+- `replaceTrack` to inject canvas stream into 7 WebRTC video senders
+- Per-speaker pipeline: VAD, ring buffer, speaker detection (Dmitry Grankin detected)
+- Audio recording: MediaRecorder with `audio/webm;codecs=opus`
+- Chat service + transcript injection
+- Voice agent mode (TTS playback service)
+
+### Minor observations:
+- Teams silent auth frame returns `login_required` - expected for anonymous join, not an error
+- `enumerateDevices` patching fires extremely frequently (spam-level logging)
+- `Could not unmute track` warnings for MediaStreamTrack (has only a getter) - non-fatal
+- 3 additional Google Meet bots (8904-8906) were spawned externally during test
+
+### Conclusion
+The "bots crashing after admission" issue was **not reproduced** in this test run. The bot remained stable through admission and beyond. Possible explanations:
+1. The crash was intermittent and did not occur this time
+2. A recent code change fixed the underlying issue
+3. The crash requires specific conditions not present in this test (e.g., specific meeting type, number of participants, etc.)
+
+### Next steps to reproduce if issue persists:
+- Check bot-manager logs for historical crash patterns
+- Look at `docker events` for OOMKilled or other container death reasons
+- Test with org-hosted Teams meetings (not personal meetings)
+- Test with multiple participants speaking simultaneously

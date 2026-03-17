@@ -49,20 +49,40 @@ what, the bot keeps each speaker's WebRTC audio track separate. This gives:
 | **Zoom production** | Self-hosted only | Requires your own Zoom Marketplace app + SDK. Not available on hosted service. Web app mode (Playwright, no SDK) in development. |
 | **Unauthenticated guest only** | By design | Bots join as unauthenticated guests. Meetings requiring org authentication (domain-only Google Meet, enterprise Teams, authenticated Zoom) will reject the bot. Authenticated bot support is on the roadmap. |
 
+### Bot Capability Flags
+
+Each capability is an independent flag. No bundling.
+
+| Capability | Flag | Default | Description |
+|-----------|------|---------|-------------|
+| Transcribe | `transcribe_enabled` | `true` | Audio capture, per-speaker pipeline, save to DB |
+| Record audio | `recording_enabled` | `true` | MediaRecorder, save audio file |
+| Speaker metadata | (always on) | ALWAYS | Speaker events, timestamps -- needed for post-meeting pipeline |
+| TTS (speak) | `tts_enabled` | `false` | PulseAudio gain=0 idle, gain=1 during /speak only |
+| Incoming video | `video_receive_enabled` | `false` | Receive+decode video from participants |
+| Camera | `camera_enabled` | `false` | Outgoing virtual camera/avatar |
+
+Rules:
+- Each flag is independent. `tts_enabled` does NOT enable camera. `video_receive_enabled` does NOT enable mic.
+- Default bot = transcribe + record + speaker metadata. Everything else OFF.
+- `voice_agent_enabled` is **DEPRECATED** -- treat as alias for `tts_enabled: true`. NO camera.
+- PulseAudio only when `tts_enabled` (or deprecated `voice_agent_enabled`). Otherwise `/dev/null` (silence).
+- PulseAudio gain=0 when idle, gain=1 during /speak. No meeting UI mic mute needed.
+- Video block script (`getVideoBlockInitScript`) runs for ALL bots unless `video_receive_enabled`.
+- Virtual camera init only when `camera_enabled: true`.
+- Speaker metadata recording ALWAYS on -- never gated behind any flag.
+- UNIFIED across ALL platforms.
+
 ### Default behavior (all bots, all platforms)
 
 | Aspect | Default | Override |
 |--------|---------|----------|
 | **Mic** | MUTED on join | Unmuted only during `/speak`, re-muted after |
-| **Camera** | OFF | Never enabled -- no virtual camera, no avatar stream, no canvas |
-| **Incoming video** | DISABLED (`track.enabled=false` via video block script) | -- |
+| **Camera** | OFF | `camera_enabled: true` enables virtual camera/avatar |
+| **Incoming video** | DISABLED (`track.enabled=false` via video block script) | `video_receive_enabled: true` skips video block |
 | **Incoming audio** | Enabled always | -- |
-| **Outgoing video** | Off (video block script, no camera init) | -- |
-| **Audio source** | `/dev/null` | PulseAudio when `tts_enabled` or `voice_agent_enabled` |
-
-`voice_agent_enabled` is treated as an alias for `tts_enabled` for media purposes
-(both enable PulseAudio + mic service, neither enables camera). `voice_agent_enabled`
-additionally initializes the Redis event publisher for agent coordination.
+| **Outgoing video** | Off (video block script, no camera init) | `camera_enabled: true` |
+| **Audio source** | `/dev/null` | PulseAudio when `tts_enabled`, `voice_agent_enabled`, or `camera_enabled` |
 
 ## How
 

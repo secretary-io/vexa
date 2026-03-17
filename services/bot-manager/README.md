@@ -61,16 +61,18 @@ Architecture position: sits between the api-gateway (which proxies client reques
 | DELETE | `/bots/{meeting_id}/agent/chat` | Clear agent chat history |
 | POST | `/bots/{meeting_id}/agent/chat/reset` | Reset agent chat session |
 
-**Bot behavior flags** (passed in `POST /bots` body, forwarded to bot container via `BOT_CONFIG`):
+**Bot capability flags** (passed in `POST /bots` body, forwarded to bot container via `BOT_CONFIG`):
 
-| Flag | Effect |
-|------|--------|
-| `tts_enabled` | PulseAudio audio source (instead of `/dev/null`), mic service for `/speak` unmute/mute cycle |
-| `voice_agent_enabled` | Same as `tts_enabled` plus Redis event publisher for agent coordination |
-| `transcribe_enabled` | Per-speaker transcription pipeline (default: `true`) |
-| `recording_enabled` | Audio file recording + upload to storage |
+| Flag | Default | Effect |
+|------|---------|--------|
+| `transcribe_enabled` | `true` | Per-speaker transcription pipeline |
+| `recording_enabled` | `true` | Audio file recording + upload to storage |
+| `tts_enabled` | `false` | PulseAudio gain=0 idle, gain=1 during /speak. No camera. |
+| `video_receive_enabled` | `false` | Receive+decode video from participants |
+| `camera_enabled` | `false` | Outgoing virtual camera/avatar |
+| `voice_agent_enabled` | `false` | **DEPRECATED**: alias for `tts_enabled: true`. No camera. |
 
-Camera is **never** enabled regardless of flags. All bots join with mic muted, camera off, incoming video disabled.
+Speaker metadata is always recorded (never gated behind any flag). Each flag is independent -- `tts_enabled` does NOT enable camera, `video_receive_enabled` does NOT enable mic. Default bot = transcribe + record + speaker metadata.
 
 **Deferred Transcription**
 

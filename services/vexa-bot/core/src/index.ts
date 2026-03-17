@@ -83,11 +83,14 @@ export function hasStopSignalReceived(): boolean {
 }
 // -----------------------------------
 
-// --- Post-admission camera (no-op) ---
-// Camera is NEVER enabled per bot default behavior spec.
+// --- Post-admission camera ---
+// Camera is OFF by default. Only enabled when cameraEnabled=true.
 // This export is kept because meetingFlow.ts calls it post-admission.
 export async function triggerPostAdmissionCamera(): Promise<void> {
-  log('[Bot] triggerPostAdmissionCamera: no-op (camera always off per spec)');
+  // Camera re-enablement post-admission is not needed.
+  // If cameraEnabled, the getUserMedia monkey-patch handles the camera feed.
+  // If not cameraEnabled, camera stays off.
+  log('[Bot] triggerPostAdmissionCamera: no-op (camera managed by cameraEnabled flag)');
 }
 // -------------------------------------------
 
@@ -1235,7 +1238,8 @@ export async function runBot(botConfig: BotConfig): Promise<void> {// Store botC
     // Use shared browser args so Teams gets the same fake-device flags as Google Meet.
     // This ensures Chromium creates a fake video device that enumerateDevices can see,
     // allowing Teams to enable the camera button and our getUserMedia patch to intercept.
-    const teamsLaunchArgs = getBrowserArgs(!!(botConfig.ttsEnabled || botConfig.voiceAgentEnabled));
+    const needsAudio = !!(botConfig.ttsEnabled || botConfig.voiceAgentEnabled || botConfig.cameraEnabled);
+    const teamsLaunchArgs = getBrowserArgs(needsAudio);
 
     try {
       log("Using MS Edge browser for Teams platform");
@@ -1278,15 +1282,18 @@ export async function runBot(botConfig: BotConfig): Promise<void> {// Store botC
       });
     } catch {}
 
-    // All bots block incoming video to save CPU (~87% reduction per bot).
-    // Camera is NEVER enabled — no virtual camera, no avatar stream.
-    await context.addInitScript(`window.__vexa_voice_agent_enabled = false;`);
+    // Block incoming video UNLESS videoReceiveEnabled is true.
+    await context.addInitScript(`window.__vexa_voice_agent_enabled = ${!!botConfig.cameraEnabled};`);
 
-    try {
-      await context.addInitScript(getVideoBlockInitScript());
-      log('[Bot] Video block init script injected (Teams)');
-    } catch (e: any) {
-      log(`[Bot] Warning: video block addInitScript failed (Teams): ${e.message}`);
+    if (!botConfig.videoReceiveEnabled) {
+      try {
+        await context.addInitScript(getVideoBlockInitScript());
+        log('[Bot] Video block init script injected (Teams)');
+      } catch (e: any) {
+        log(`[Bot] Warning: video block addInitScript failed (Teams): ${e.message}`);
+      }
+    } else {
+      log('[Bot] Video receive enabled — skipping video block (Teams)');
     }
 
     page = await context.newPage();
@@ -1300,7 +1307,7 @@ export async function runBot(botConfig: BotConfig): Promise<void> {// Store botC
 
     browserInstance = await chromium.launch({
       headless: false,
-      args: getBrowserArgs(!!(botConfig.ttsEnabled || botConfig.voiceAgentEnabled)),
+      args: getBrowserArgs(!!(botConfig.ttsEnabled || botConfig.voiceAgentEnabled || botConfig.cameraEnabled)),
     });
 
     // Create a new page with permissions and viewport for non-Teams
@@ -1313,15 +1320,18 @@ export async function runBot(botConfig: BotConfig): Promise<void> {// Store botC
       }
     });
 
-    // All bots block incoming video to save CPU (~87% reduction per bot).
-    // Camera is NEVER enabled — no virtual camera, no avatar stream.
-    await context.addInitScript(`window.__vexa_voice_agent_enabled = false;`);
+    // Block incoming video UNLESS videoReceiveEnabled is true.
+    await context.addInitScript(`window.__vexa_voice_agent_enabled = ${!!botConfig.cameraEnabled};`);
 
-    try {
-      await context.addInitScript(getVideoBlockInitScript());
-      log('[Bot] Video block init script injected');
-    } catch (e: any) {
-      log(`[Bot] Warning: video block addInitScript failed: ${e.message}`);
+    if (!botConfig.videoReceiveEnabled) {
+      try {
+        await context.addInitScript(getVideoBlockInitScript());
+        log('[Bot] Video block init script injected');
+      } catch (e: any) {
+        log(`[Bot] Warning: video block addInitScript failed: ${e.message}`);
+      }
+    } else {
+      log('[Bot] Video receive enabled — skipping video block');
     }
 
     page = await context.newPage();
@@ -1374,8 +1384,14 @@ export async function runBot(botConfig: BotConfig): Promise<void> {// Store botC
     Object.defineProperty(window, "outerHeight", { get: () => 1080 });
   });
 
-  // Camera is NEVER initialized. All bots run with video blocked.
-  log('[Bot] Virtual camera disabled (all bots run camera-off per spec)');
+  // Camera init: ONLY if cameraEnabled (not voiceAgentEnabled which is TTS-only alias)
+  if (botConfig.cameraEnabled) {
+    log('[Bot] Virtual camera enabled (cameraEnabled=true)');
+    // ScreenContentService handles getUserMedia monkey-patch for camera feed
+    // It is initialized via initVoiceAgentServices when needed
+  } else {
+    log('[Bot] Virtual camera disabled (cameraEnabled not set)');
+  }
 
   // Always initialize chat service so chat read/write works for every bot
   try {
@@ -1391,7 +1407,7 @@ export async function runBot(botConfig: BotConfig): Promise<void> {// Store botC
   }
 
   // Initialize MicrophoneService for any bot with TTS capability.
-  // voiceAgentEnabled is treated as an alias for ttsEnabled (both enable mic + TTS, neither enables camera).
+  // voiceAgentEnabled is DEPRECATED alias for ttsEnabled (both enable mic + TTS, neither enables camera).
   const needsTts = !!(botConfig.ttsEnabled || botConfig.voiceAgentEnabled);
   if (needsTts) {
     if (!microphoneService && page) {
@@ -1401,8 +1417,8 @@ export async function runBot(botConfig: BotConfig): Promise<void> {// Store botC
   }
 
   // Initialize voice agent services (TTS, Redis events, etc.) if enabled.
-  // voiceAgentEnabled triggers the full service set (TTS + Redis event publisher).
-  if (botConfig.voiceAgentEnabled && browserInstance) {
+  // voiceAgentEnabled (deprecated) or cameraEnabled triggers the full service set.
+  if ((botConfig.voiceAgentEnabled || botConfig.cameraEnabled) && browserInstance) {
     try {
       await initVoiceAgentServices(botConfig, page, browserInstance);
     } catch (err: any) {

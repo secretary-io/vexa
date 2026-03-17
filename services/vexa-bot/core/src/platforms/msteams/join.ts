@@ -9,9 +9,7 @@ import {
   teamsComputerAudioRadioSelectors,
   teamsDontUseAudioRadioSelectors,
   teamsSpeakerEnableSelectors,
-  teamsSpeakerDisableSelectors,
-  teamsMicMuteSelectors,
-  teamsMicUnmuteSelectors
+  teamsSpeakerDisableSelectors
 } from "./selectors";
 
 async function warmUpTeamsMediaDevices(page: Page): Promise<void> {
@@ -293,56 +291,8 @@ export async function joinMicrosoftTeams(page: Page, botConfig: BotConfig): Prom
     log(`ℹ️ Could not enforce Computer audio: ${error.message}. Continuing...`);
   }
 
-  // Mute microphone before joining (prevents noise from PulseAudio null source).
-  // MicrophoneService will unmute only during /speak commands.
-  log("Step 5b: Muting microphone before join...");
-  try {
-    const unmuteMicBtn = page.locator(teamsMicUnmuteSelectors.join(', ')).first();
-    const alreadyMuted = await unmuteMicBtn.isVisible({ timeout: 1000 }).catch(() => false);
-    let micHandled = false;
-
-    if (alreadyMuted) {
-      log("ℹ️ Microphone already muted (unmute button visible)");
-      micHandled = true;
-    }
-
-    if (!micHandled) {
-      // Try to find the mute toggle button (mic is ON, clicking will mute)
-      const muteMicBtn = page.locator(teamsMicMuteSelectors.join(', ')).first();
-      const muteVisible = await muteMicBtn.isVisible({ timeout: 2000 }).catch(() => false);
-      if (muteVisible) {
-        const label = await muteMicBtn.getAttribute('aria-label') || '';
-        const labelLower = label.toLowerCase();
-        // Reject device dropdown ("Selected microphone: ..., open microphone options")
-        if (labelLower.includes('selected') || labelLower.includes('options') || labelLower.includes('open')) {
-          log(`ℹ️ Matched device dropdown, not mute toggle: "${label}"`);
-          // Don't click — fall through to keyboard shortcut
-        } else if (labelLower.includes('unmute') || labelLower.includes('turn on')) {
-          log("ℹ️ Microphone already muted (label indicates unmute state)");
-          micHandled = true;
-        } else {
-          await muteMicBtn.click();
-          log(`✅ Microphone muted before join (clicked: "${label}")`);
-          micHandled = true;
-        }
-      }
-    }
-
-    if (!micHandled) {
-      // Fallback: use Teams keyboard shortcut Ctrl+Shift+M to toggle mic
-      log("ℹ️ Using Ctrl+Shift+M keyboard shortcut to mute mic...");
-      await page.keyboard.press('Control+Shift+m');
-      await page.waitForTimeout(500);
-      const mutedAfterShortcut = await unmuteMicBtn.isVisible({ timeout: 1000 }).catch(() => false);
-      if (mutedAfterShortcut) {
-        log("✅ Microphone muted via Ctrl+Shift+M shortcut");
-      } else {
-        log("⚠️ Could not confirm mic mute state after shortcut — mic may still be ON");
-      }
-    }
-  } catch {
-    log("ℹ️ Could not mute microphone, continuing...");
-  }
+  // Mic mute removed — bot uses PulseAudio virtual_mic (tts_sink.monitor) which is silent by default.
+  // TTS playback service controls volume only when speaking.
 
   log("Step 6: Clicking 'Join now' to enter the meeting...");
   try {

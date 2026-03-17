@@ -1,8 +1,17 @@
-import { spawn, ChildProcess } from 'child_process';
+import { spawn, ChildProcess, execSync } from 'child_process';
 import { Readable } from 'stream';
 import { log } from '../utils';
 import https from 'https';
 import http from 'http';
+
+/** Unmute/mute the PulseAudio tts_sink so audio is only audible during playback. */
+function setTtsSinkMute(mute: boolean): void {
+  try {
+    execSync(`pactl set-sink-mute tts_sink ${mute ? 1 : 0}`, { timeout: 2000, stdio: 'ignore' });
+  } catch {
+    // PulseAudio may not be available (e.g. in tests)
+  }
+}
 
 /**
  * TTSPlaybackService
@@ -35,6 +44,7 @@ export class TTSPlaybackService {
     format: string = 's16le'
   ): Promise<void> {
     this._isPlaying = true;
+    setTtsSinkMute(false);
     return new Promise((resolve, reject) => {
       const proc = spawn('paplay', [
         '--raw',
@@ -53,6 +63,7 @@ export class TTSPlaybackService {
       proc.on('exit', (code) => {
         this._isPlaying = false;
         this.paplayProcess = null;
+        setTtsSinkMute(true);
         if (code === 0 || code === null) {
           resolve();
         } else {
@@ -63,6 +74,7 @@ export class TTSPlaybackService {
       proc.on('error', (err) => {
         this._isPlaying = false;
         this.paplayProcess = null;
+        setTtsSinkMute(true);
         reject(err);
       });
 
@@ -83,6 +95,7 @@ export class TTSPlaybackService {
     format: string = 's16le'
   ): { write: (chunk: Buffer) => boolean; end: () => void; onDone: Promise<void> } {
     this._isPlaying = true;
+    setTtsSinkMute(false);
 
     const proc = spawn('paplay', [
       '--raw',
@@ -102,12 +115,14 @@ export class TTSPlaybackService {
       proc.on('exit', (code) => {
         this._isPlaying = false;
         this.paplayProcess = null;
+        setTtsSinkMute(true);
         if (code === 0 || code === null) resolve();
         else reject(new Error(`paplay stream exited with code ${code}`));
       });
       proc.on('error', (err) => {
         this._isPlaying = false;
         this.paplayProcess = null;
+        setTtsSinkMute(true);
         reject(err);
       });
     });
@@ -134,6 +149,7 @@ export class TTSPlaybackService {
    */
   async playFile(filePath: string): Promise<void> {
     this._isPlaying = true;
+    setTtsSinkMute(false);
     return new Promise((resolve, reject) => {
       // Use ffmpeg to convert any audio format to raw PCM, pipe to paplay
       const ffmpeg = spawn('ffmpeg', [
@@ -170,6 +186,7 @@ export class TTSPlaybackService {
       paplay.on('exit', (code) => {
         this._isPlaying = false;
         this.paplayProcess = null;
+        setTtsSinkMute(true);
         if (code === 0 || code === null) resolve();
         else reject(new Error(`paplay exited with code ${code}`));
       });
@@ -177,12 +194,14 @@ export class TTSPlaybackService {
       paplay.on('error', (err) => {
         this._isPlaying = false;
         this.paplayProcess = null;
+        setTtsSinkMute(true);
         ffmpeg.kill('SIGTERM');
         reject(err);
       });
 
       ffmpeg.on('error', (err) => {
         this._isPlaying = false;
+        setTtsSinkMute(true);
         paplay.kill('SIGTERM');
         reject(err);
       });
@@ -194,6 +213,7 @@ export class TTSPlaybackService {
    */
   async playFromUrl(url: string): Promise<void> {
     this._isPlaying = true;
+    setTtsSinkMute(false);
     return new Promise((resolve, reject) => {
       const ffmpeg = spawn('ffmpeg', [
         '-i', url,
@@ -226,6 +246,7 @@ export class TTSPlaybackService {
       paplay.on('exit', (code) => {
         this._isPlaying = false;
         this.paplayProcess = null;
+        setTtsSinkMute(true);
         if (code === 0 || code === null) resolve();
         else reject(new Error(`paplay exited with code ${code}`));
       });
@@ -233,12 +254,14 @@ export class TTSPlaybackService {
       paplay.on('error', (err) => {
         this._isPlaying = false;
         this.paplayProcess = null;
+        setTtsSinkMute(true);
         ffmpeg.kill('SIGTERM');
         reject(err);
       });
 
       ffmpeg.on('error', (err) => {
         this._isPlaying = false;
+        setTtsSinkMute(true);
         paplay.kill('SIGTERM');
         reject(err);
       });
@@ -296,6 +319,7 @@ export class TTSPlaybackService {
     }
 
     this._isPlaying = true;
+    setTtsSinkMute(false);
 
     const postData = JSON.stringify({
       model: 'tts-1',
@@ -326,6 +350,7 @@ export class TTSPlaybackService {
           res.on('data', (chunk) => body += chunk);
           res.on('end', () => {
             this._isPlaying = false;
+            setTtsSinkMute(true);
             reject(new Error(`TTS service error ${res.statusCode}: ${body}`));
           });
           return;
@@ -350,6 +375,7 @@ export class TTSPlaybackService {
           this._isPlaying = false;
           this.paplayProcess = null;
           this._currentText = null;
+          setTtsSinkMute(true);
           if (code === 0 || code === null) resolve();
           else reject(new Error(`paplay exited with code ${code}`));
         });
@@ -357,6 +383,7 @@ export class TTSPlaybackService {
         paplay.on('error', (err) => {
           this._isPlaying = false;
           this.paplayProcess = null;
+          setTtsSinkMute(true);
           reject(err);
         });
 
@@ -366,6 +393,7 @@ export class TTSPlaybackService {
 
       req.on('error', (err) => {
         this._isPlaying = false;
+        setTtsSinkMute(true);
         reject(err);
       });
 
@@ -388,6 +416,7 @@ export class TTSPlaybackService {
     }
     this._isPlaying = false;
     this._currentText = null;
+    setTtsSinkMute(true);
   }
 
   /**
@@ -404,6 +433,7 @@ export class TTSPlaybackService {
     }
     this._isPlaying = false;
     this._currentText = null;
+    setTtsSinkMute(true);
   }
 
   /**
