@@ -1,46 +1,35 @@
 # Current — Findings
 
-## Certainty
+## Bot defaults verified
 
-| Platform | Score | Evidence |
-|----------|-------|----------|
-| Google Meet RT | 92 | 9/10 utterances, speaker 100%, TTS works |
-| Teams RT | 87 | 5/5 utterances captured (DRAFT+CONFIRMED), minor accuracy issues |
+| Default | Google Meet | Teams | Evidence |
+|---------|-----------|-------|----------|
+| Silent mic (tts_sink muted) | ✅ | ✅ | pactl get-sink-mute tts_sink = yes |
+| No camera | ✅ | ✅ | Camera turned off in join flow |
+| No video block | ✅ (active) | ✅ (skipped — breaks audio) | Video block on GMeet, skipped on Teams |
+| TTS /speak works | ✅ | ✅ | "Oh my god, one two three" transcribed |
+| Bot stays alive | ✅ 15+ min | ✅ 11+ min | Alone-timeout fixed |
 
-## Teams RT — Detailed Results (2026-03-17)
+## Transcription certainty
 
-### Setup
-- Speaker bot 8971, Listener bot 8972, Teams meeting 9320087910670
-- Both bots admitted and ACTIVE with per-speaker audio routing
-- voice_agent_enabled:true, video block skipped, TTS via Piper at port 8002
+| Platform | Score | Evidence | Blocker |
+|----------|-------|----------|---------|
+| Google Meet | 92 | 9/10 utterances, speaker 100% | TTS pronunciation of technical terms |
+| Teams | 87 | 5/5 captured, avg 87% accuracy | Start clipping (2-3 words), cross-utterance bleed |
 
-### 5-Utterance Validation
+## Teams 5-utterance validation (2026-03-17)
 
-| # | Sent | Transcribed | Score |
-|---|------|-------------|-------|
-| 1 | "Hello this is a test of Teams transcription. The deployment is scheduled for Friday." | "a test of Teams transcription. The deployment is scheduled for Friday." | 85% |
-| 2 | "The quarterly report shows a fifteen percent increase in revenue compared to last year." | "quarterly report shows a 15% increase in revenue compared to last year." | 95% |
+| # | Sent | Transcribed | Accuracy |
+|---|------|-------------|----------|
+| 1 | "Hello this is a test of Teams transcription..." | "...a test of Teams transcription. The deployment is scheduled for Friday." | 85% |
+| 2 | "The quarterly report shows a fifteen percent increase..." | "quarterly report shows a 15% increase in revenue compared to last year." | 95% |
 | 3 | "We need to finalize the design documents before the end of the sprint on Wednesday." | "We need to finalize the design documents before the end of the sprint." | 90% |
-| 4 | "The new machine learning model achieved ninety seven percent accuracy on the test dataset." | "Wednesday. Gene learning model achieved 97% accuracy on the test data set." | 70% |
-| 5 | "Please schedule a follow up meeting with the infrastructure team for next Monday afternoon." | "Schedule a follow-up meeting with the infrastructure team for next Monday afternoon." | 95% |
+| 4 | "The new machine learning model achieved ninety seven percent accuracy..." | "Wednesday. Gene learning model achieved 97% accuracy on the test data set." | 70% |
+| 5 | "Please schedule a follow up meeting with the infrastructure team..." | "Schedule a follow-up meeting with the infrastructure team for next Monday afternoon." | 95% |
 
-**Average accuracy: ~87%**
+## Issues to fix for 90+
 
-### What works
-- DRAFT -> CONFIRMED pipeline functional on Teams
-- Language detection: correct (en) for all utterances
-- Speaker identification: consistent UUID across all 5 utterances
-- Number transcription: "fifteen percent" -> "15%", "ninety seven percent" -> "97%"
-- Per-speaker audio routing active via mainAudio streams
-
-### Issues found
-1. **Start clipping** — First 2-3 words of each utterance often lost. TTS audio ramp-up before sink routing stabilizes.
-2. **Cross-utterance bleed** — Utterance 4 CONFIRMED text starts with "Wednesday." carried from utterance 3's tail. VAD/segmentation boundary issue.
-3. **ASR error** — "machine learning" misheard as "gene learning" in utterance 4. Whisper hallucination.
-4. **Tail clipping** — "on Wednesday" dropped from utterance 3 (then leaked into utterance 4).
-
-### Previous blocker — RESOLVED
-`Cannot access 'ringBufferReady' before initialization` — temporal dead zone in recording.ts. This is no longer blocking; transcription pipeline is functional.
-
-### Host-meeting.js bug
-The auto-admit script (`host-meeting.js`) did NOT click "Join now" for Teams meetings. It navigates to the URL but never joins. The host was sitting on the pre-join screen. Had to manually click "Join now" via CDP. The admit loop also can't find Teams admit buttons because Teams uses a different UI pattern (People panel, not a direct "Admit" button). Script needs Teams-specific handling.
+1. **Start clipping** — 200ms unmute delay added, needs retest
+2. **Cross-utterance bleed** — "Wednesday" leaked from utterance 3 to 4
+3. **ASR hallucination** — "machine learning" → "gene learning"
+4. **Teams auto-admit** — host-meeting.js doesn't handle Teams People panel

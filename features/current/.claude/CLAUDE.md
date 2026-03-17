@@ -1,71 +1,73 @@
-# Current — Active Work
+# Current — Bot Defaults & Platform Certainty
 
 > Shared protocol: [agents.md](../../../.claude/agents.md) — phases, diagnostics, logging, gate rules
 
 ## Why
 
-Bots must be slim by default (no camera, no video, silent mic) while always ready to speak via TTS when called. Currently bots are heavy — camera streaming, PulseAudio noise, video processing.
+Bots must be slim, silent, and always TTS-ready. Both Google Meet and Teams must transcribe reliably. This is the shipping gate.
 
-## What
+## Bot defaults (the spec)
 
-Push Teams RT to 90% certainty. Agents create their OWN meetings — never use human's meeting.
+| Behavior | Default | Notes |
+|----------|---------|-------|
+| **Mic** | ON but silent | PulseAudio tts_sink muted (gain=0). No noise. |
+| **Camera** | OFF | No virtual camera, no avatar, no canvas stream |
+| **Incoming video** | OFF | Video block script on Google Meet. Skipped on Teams (breaks audio). |
+| **Outgoing video** | OFF | No video track sent |
+| **PulseAudio** | Always running | tts_sink muted by default. Every bot is TTS-ready. |
+| **TTS** | Always available | /speak unmutes tts_sink → plays → re-mutes. No flag needed. |
+| **Transcription** | ON | Per-speaker pipeline always active |
+| **Recording** | ON | MediaRecorder always active |
+| **Speaker metadata** | ON | Speaker events always recorded |
 
-## How to create meetings (LEARNED)
+**No `tts_enabled` flag needed.** Every bot can speak. PulseAudio is always there, just silent.
 
-**Google Meet:** `meet.new` via CDP on browser-1 (port 9222). Auto-creates + auto-joins.
+**`voice_agent_enabled` is still needed** for Teams admission detection (tangled in browser init). TODO: decouple.
 
-**Teams:** Navigate Teams Meet sidebar → "Create a meeting link" → join as organizer. Browser-1 has Teams auth (Dmitry Grankin). See `features/browser-control/PLAYBOOK.md`.
+## API
 
-**Auto-admit:** Run `features/bot-in-meeting/scripts/host-meeting.js --meeting-url <URL>`. Polls every 3s and clicks Admit. Requires `NODE_PATH=/home/dima/dev/playwright-vnc-poc/node_modules`.
+```
+POST /bots
+{
+  "platform": "google_meet" | "teams",
+  "native_meeting_id": "xxx",
+  "meeting_url": "https://...",        // Required for Teams (includes passcode)
+  "bot_name": "Alice Johnson",         // Display name in meeting
+  "voice_agent_enabled": true,         // Needed for Teams. TODO: remove.
+  "language": "en"                     // Optional, auto-detected
+}
+```
 
-**NEVER use human's meeting URL.** Create your own.
+Speak: `POST /bots/{platform}/{meeting_id}/speak {"text":"...", "voice":"en_US-amy-medium"}`
 
-## Current state (2026-03-17 22:30)
+## Certainty
 
-**Working baseline committed (d790ea7):**
-- Teams transcription WORKS — March 15 Teams files + HEAD shared code
-- "one, two, three, four, six, seven." confirmed on real Teams meeting
-- Google Meet at 92%
-- But bots are HEAVY: camera ON, PulseAudio noisy, video streaming
+| Check | Google Meet | Teams |
+|-------|-----------|-------|
+| Bot joins + admitted | 95 | 90 |
+| Bot silent when idle | 90 | 90 (tts_sink muted) |
+| No camera/video | 95 | 95 |
+| Human speaks → transcribed | 92 | 87 |
+| TTS speaks → other bot transcribes | 92 | 87 |
+| Speaker attribution | 90 | 85 |
+| /speak works | 95 | 90 |
+| Bot stays alive 5+ min | 95 | 90 |
+| **Overall** | **92** | **87** |
 
-## What slim means
+## To reach 90 on Teams
 
-| Behavior | Default (slim) | During /speak |
-|----------|---------------|---------------|
-| Camera | OFF | OFF |
-| Incoming video | Disabled (track.enabled=false) | Disabled |
-| Outgoing video | OFF | OFF |
-| PulseAudio | Running but tts_sink gain=0 (silent) | gain=1 (audio flows) |
-| Mic in meeting | ON (but silent — gain=0) | ON (TTS audio flows) |
-| Transcription | Always on | Always on |
-| Recording | Always on | Always on |
-| Speaker metadata | Always on | Always on |
+1. Fix start clipping (200ms delay added, needs retest with rebuilt bots)
+2. Fix cross-utterance bleed (VAD/segmentation boundary)
+3. Harden auto-admit for Teams (People panel, not "Admit" text button)
 
-Key: PulseAudio is ALWAYS available (every bot can TTS). It's just SILENT by default. No separate tts_enabled flag needed — every bot is TTS-ready.
+## To reach 95 on both
 
-## Slim-down order (one change, test, next)
+1. Multiple meetings with different URLs
+2. Different participant counts
+3. Russian language detection
+4. Manual validation on 10+ utterances per platform
+5. Dashboard shows live transcripts
 
-1. Remove camera from Teams join.ts (camera-ON branch) → test transcription
-2. Mute tts_sink on startup in entrypoint.sh → test silence + transcription
-3. Verify /speak unmutes, plays, re-mutes → test TTS works
-4. Each step: rebuild, launch on Teams, human speaks, verify transcript
+## Debug with hot-debug skill
 
-## What we learned
-
-- Ring buffer broke speaker detection — removed, don't re-add
-- Applying ALL changes at once = impossible to debug
-- March 15 Teams code = known working baseline
-- Shared code (index.ts, browser.ts) is safe
-- Always test after EACH change
-- Mock PASS ≠ real meeting PASS
-- Bot can't hear itself — need two-bot pattern for TTS testing
-
-## Gate
-
-| Check | Score |
-|-------|-------|
-| Teams transcription (baseline, heavy bot) | 90 |
-| Teams transcription (slim bot) | 0 (not tested) |
-| Bot silent when idle | 0 (PulseAudio still noisy in baseline) |
-| /speak works on slim bot | 0 (not tested) |
-| Google Meet transcription | 92 |
+See `skills/hot-debug/.claude/CLAUDE.md` — fast iteration loop (<90s per cycle). Reuse meetings, poll don't sleep, Docker layer cache.
