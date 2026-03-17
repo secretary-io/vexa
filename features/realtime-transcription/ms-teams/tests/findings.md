@@ -23,6 +23,22 @@
 
 **To reach 95:** Test with active mic/speakers. Fix bot to handle initially-muted audio tracks. Run full pipeline: speech -> audio capture -> transcription -> WS + REST delivery.
 
+## TTS dual-bot test (2026-03-17 18:23)
+
+**Meeting:** 9363537812909
+**Goal:** Launch Alice (speaker) + Bob (listener) on Teams, run 15-utterance conversation
+**Result:** BLOCKED -- 3 attempts, all failed due to no host admission
+
+| Attempt | Alice bot | Bob bot | Outcome |
+|---------|-----------|---------|---------|
+| 1 | 8890 (removed_by_admin) | 8891 (timeout) | Alice rejected, Bob expired |
+| 2 | 8892 (timeout) | 8893 (timeout) | Both expired after 5min in waiting room |
+| 3 | 8894 (timeout) | 8895 (timeout) | Both expired after 5min in waiting room |
+
+**Root cause:** The Teams meeting host was not available to admit bots from the lobby. All 6 bots correctly reached the waiting room (AWAITING_ADMISSION callback sent), but none were admitted. Attempt 1 had Alice explicitly removed by admin.
+
+**To unblock:** Either automate admission via CDP (as done in earlier tests with browser-1), or have a human host admit bots. The previous successful Teams test (bot 8889, meeting 9363537812909) was admitted by a human host.
+
 ## Real meeting test (2026-03-17 10:48)
 
 **Meeting:** 9383926870133 (Vexa Bot E2E Test)

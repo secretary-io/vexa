@@ -73,10 +73,17 @@ The mock must match real Google Meet DOM. Don't guess — research the real thin
 If selectors break, it's because Google changed their DOM. The fix is always: inspect real Meet → update mock → update selectors.ts if needed.
 
 ## Critical questions
-- Does the bot get past admission? (not just reach waiting room)
+- Does the bot get past admission? **Verify from host side, not bot side.** Bot has false-positive admission detection — reports "admitted" while still in lobby.
 - Are per-speaker tracks discovered? (check media element count vs participant count)
 - Do selectors still match current Google Meet DOM?
 - Does speaker identity lock correctly with 3+ participants?
+
+## Known bug: false positive admission (2026-03-17)
+Bot uses UI indicators (Leave button, toolbar) to detect admission. But some are visible in lobby too. Bot reported "admitted" while host screenshot showed "Admit all?" dialog still open. The 3 audio elements found were local self-view, not remote audio — that's why 0 transcription segments.
+
+**Reliable admission signal:** Remote audio arriving (maxVal > 0.005 in ScriptProcessor). If elements exist but all silent → bot is NOT admitted.
+
+**Host-side verification:** After admitting, check People panel — bot should move from "Waiting to join" to "In the meeting."
 
 ## After every run
 Update findings inline. Note selector breakages and join failure patterns.

@@ -32,6 +32,7 @@ export const BotConfigSchema = z.object({
   transcriptionServiceToken: z.string().optional(),
   // Voice agent / meeting interaction interface
   voiceAgentEnabled: z.boolean().optional(),
+  ttsEnabled: z.boolean().optional(),
   defaultAvatarUrl: z.string().url().optional(),
 });
 

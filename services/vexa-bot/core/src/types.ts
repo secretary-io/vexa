@@ -30,5 +30,6 @@ export type BotConfig = {
 
   // Voice agent / meeting interaction interface
   voiceAgentEnabled?: boolean;  // Enable TTS, chat, screen share capabilities
+  ttsEnabled?: boolean;        // Enable TTS-only mode (mic toggle + audio playback, no camera/video)
   defaultAvatarUrl?: string;   // Custom default avatar image URL for virtual camera
 }

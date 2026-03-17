@@ -25,6 +25,29 @@
 5. **VAD model path wrong** — added correct Docker image path
 6. **GC killed ScriptProcessor** — persist refs on `window.__vexaAudioStreams`
 
+## Teams post_join_setup_error with tts_enabled:true (2026-03-17)
+
+**Status:** INVESTIGATING
+
+**Symptom:** Bot joins Teams, gets admitted, finds audio elements, starts MediaRecorder, starts speaker detection, detects host speaker, then crashes with `post_join_setup_error, Exit Code: 1`.
+
+**Root cause analysis:**
+- The error message was NOT being logged. `performGracefulLeave` received `errorDetails` but never printed it.
+- Exhaustive static analysis of the entire recording chain (recording.ts, meetingFlow.ts) found no obvious throw site.
+- The `.then()` chain in recording.ts page.evaluate completes speaker detection setup before the crash.
+- The crash happens after all initialization, during the recording monitoring phase.
+- Most likely candidates: (1) browser tab crash (OOM), (2) unhandled Redis command handler rejection, (3) Playwright page context destruction.
+
+**Fixes applied:**
+1. `index.ts`: Added error detail logging to `performGracefulLeave` — now logs `error_name`, `error_message`, first 5 lines of stack
+2. `index.ts`: Added `.catch()` to Redis message handler (was fire-and-forget, unhandled rejections could crash Node.js >= 15)
+3. `index.ts`: Added `process.on('unhandledRejection')` handler to catch stray rejections
+4. `meetingFlow.ts`: Added error logging (name, message, stack) to both inner and outer catch blocks for `post_join_setup_error`
+5. `recording.ts`: Wrapped `initializeTeamsSpeakerDetection` in try/catch (non-fatal) so speaker detection errors don't crash recording
+6. `recording.ts`: Added error logging to `.catch()` handler in the Promise chain
+
+**Next steps:** Deploy with improved logging, reproduce the crash, read the actual error message.
+
 ## Root cause: SFU audio forwarding (OPEN)
 
 Google Meet SFU does not forward audio to bot when Chrome has `--use-file-for-fake-audio-capture=/dev/null`. Host sends 185K packets, bot receives 0. Fix: `voice_agent_enabled: true` uses PulseAudio instead. **UNVERIFIED** — needs testing.

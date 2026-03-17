@@ -535,6 +535,12 @@ async function performGracefulLeave(
   }
   isShuttingDown = true;
   log(`[Graceful Leave] Initiating graceful shutdown sequence... Reason: ${reason}, Exit Code: ${exitCode}`);
+  if (errorDetails) {
+    log(`[Graceful Leave] Error details: ${errorDetails.error_name}: ${errorDetails.error_message}`);
+    if (errorDetails.error_stack) {
+      log(`[Graceful Leave] Stack: ${String(errorDetails.error_stack).split('\n').slice(0, 5).join(' | ')}`);
+    }
+  }
 
   let platformLeaveSuccess = false;
 
@@ -551,7 +557,7 @@ async function performGracefulLeave(
     try {
       log("[Graceful Leave] Attempting platform-specific leave...");
       if (currentPlatform === "google_meet") {
-         platformLeaveSuccess = await leaveGoogleMeet(page, currentBotConfig, reason);
+         platformLeaveSuccess = await leaveGoogleMeet(page, currentBotConfig ?? undefined, reason);
       } else if (currentPlatform === "teams") {
          platformLeaveSuccess = await leaveMicrosoftTeams(page);
       } else {
@@ -1460,8 +1466,10 @@ export async function runBot(botConfig: BotConfig): Promise<void> {// Store botC
       // ++ MODIFIED: Add logging inside subscribe callback ++
       await redisSubscriber.subscribe(commandChannel, (message, channel) => {
           log(`[DEBUG] Redis subscribe callback fired for channel ${channel}.`); // Log before handling
-          handleRedisMessage(message, channel, page)
-      }); 
+          handleRedisMessage(message, channel, page).catch((err: any) => {
+            log(`[Redis] Unhandled error in message handler: ${err?.message || err}`);
+          });
+      });
       // ++++++++++++++++++++++++++++++++++++++++++++++++
       log(`Subscribed to Redis channel: ${commandChannel}`);
 
@@ -1670,6 +1678,15 @@ export async function runBot(botConfig: BotConfig): Promise<void> {// Store botC
     log('[TTS] Playback service initialized (available for all bots)');
   }
 
+  // Initialize MicrophoneService for TTS-only bots (ttsEnabled without full voiceAgentEnabled).
+  // This allows /speak commands to unmute->speak->mute without the heavy camera/video setup.
+  if (botConfig.ttsEnabled && !botConfig.voiceAgentEnabled) {
+    if (!microphoneService && page) {
+      microphoneService = new MicrophoneService(page, botConfig.platform);
+      log('[TTS] Microphone service ready (TTS-only mode, no camera/video)');
+    }
+  }
+
   // Initialize full voice agent services (mic, Redis events, etc.) if enabled
   if (botConfig.voiceAgentEnabled && browserInstance) {
     try {
@@ -1731,4 +1748,11 @@ const gracefulShutdown = async (signal: string) => {
 
 process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+
+process.on('unhandledRejection', (reason: any) => {
+  log(`[CRITICAL] Unhandled promise rejection: ${reason?.message || reason}`);
+  if (reason?.stack) {
+    log(`[CRITICAL] Stack: ${String(reason.stack).split('\n').slice(0, 5).join(' | ')}`);
+  }
+});
 // --- ------------------------------------------------- ---

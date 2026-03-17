@@ -169,7 +169,9 @@ async def start_bot_container(
     transcribe_enabled: Optional[bool] = None,
     zoom_obf_token: Optional[str] = None,
     voice_agent_enabled: Optional[bool] = None,
-    default_avatar_url: Optional[str] = None
+    tts_enabled: Optional[bool] = None,
+    default_avatar_url: Optional[str] = None,
+    agent_enabled: Optional[bool] = None
 ) -> Optional[Tuple[str, str]]:
     """Start a bot as a Node.js child process.
 
@@ -234,12 +236,17 @@ async def start_bot_container(
             "noOneJoinedTimeout": 120000,   # 2 minutes
             "everyoneLeftTimeout": 60000    # 1 minute
         },
-        "botManagerCallbackUrl": f"{BOT_CALLBACK_BASE_URL}/bots/internal/callback/exited"
+        "botManagerCallbackUrl": f"{BOT_CALLBACK_BASE_URL}/bots/internal/callback/exited",
+        "recordingUploadUrl": f"{BOT_CALLBACK_BASE_URL}/internal/recordings/upload",
+        "transcriptionServiceUrl": os.getenv("TRANSCRIBER_URL", ""),
+        "transcriptionServiceToken": os.getenv("TRANSCRIBER_API_KEY", ""),
     }
     if recording_enabled is not None:
         bot_config["recordingEnabled"] = bool(recording_enabled)
     if voice_agent_enabled is not None:
         bot_config["voiceAgentEnabled"] = bool(voice_agent_enabled)
+    if tts_enabled is not None:
+        bot_config["ttsEnabled"] = bool(tts_enabled)
     if default_avatar_url:
         bot_config["defaultAvatarUrl"] = default_avatar_url
 

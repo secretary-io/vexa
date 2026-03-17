@@ -70,6 +70,27 @@ async function admitGoogleMeet(page, deadline) {
         return true;
       }
 
+      // Check for "Admit one guest" chip/notification (Google Meet 2025+ layout)
+      try {
+        const admitChip = await page.evaluate(() => {
+          const all = document.querySelectorAll('*');
+          for (const el of all) {
+            if (el.textContent?.trim() === 'Admit one guest' && el.getBoundingClientRect().width < 300 && el.getBoundingClientRect().width > 0) {
+              const rect = el.getBoundingClientRect();
+              return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+            }
+          }
+          return null;
+        });
+        if (admitChip) {
+          log('PASS', 'Found "Admit one guest" chip, clicking to open People panel');
+          await page.mouse.click(admitChip.x, admitChip.y);
+          await page.waitForTimeout(2000);
+          // After opening the People panel, look for the Admit button again
+          continue;
+        }
+      } catch {}
+
       // Also check for "View all" or "People" panel with lobby section
       try {
         const viewAll = page.locator('button:has-text("View all")').first();

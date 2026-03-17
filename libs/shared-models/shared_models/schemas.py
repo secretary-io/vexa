@@ -384,6 +384,10 @@ class MeetingCreate(BaseModel):
         False,
         description="Enable voice agent (TTS, chat, screen share, avatar streaming) capabilities for this meeting"
     )
+    tts_enabled: Optional[bool] = Field(
+        False,
+        description="Enable TTS-only mode: bot can speak in meetings (unmute/mute + audio playback) without the full voice agent (no camera, no virtual video, no screen content). Lighter than voice_agent_enabled."
+    )
     default_avatar_url: Optional[str] = Field(
         None,
         description="Custom default avatar image URL for the bot's camera feed. Shown when no screen content is active. If omitted, the default Vexa logo is used."

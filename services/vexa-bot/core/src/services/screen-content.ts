@@ -1271,19 +1271,59 @@ export function getVideoBlockInitScript(): string {
           return;
         }
 
+        // Track all peer connections for diagnostics
+        window.__vexa_peer_connections = window.__vexa_peer_connections || [];
+
         window.RTCPeerConnection = function(...args) {
           const pc = new OrigRTC(...args);
+          const pcIndex = window.__vexa_peer_connections.length;
+          window.__vexa_peer_connections.push(pc);
+          console.log('[Vexa] New RTCPeerConnection created #' + pcIndex);
+
+          // Log connection state changes
+          pc.addEventListener('connectionstatechange', () => {
+            console.log('[Vexa] PC#' + pcIndex + ' connectionState=' + pc.connectionState);
+          });
+          pc.addEventListener('iceconnectionstatechange', () => {
+            console.log('[Vexa] PC#' + pcIndex + ' iceConnectionState=' + pc.iceConnectionState);
+          });
 
           // Block incoming video: disable track rendering only.
           // IMPORTANT: Do NOT call track.stop() or set transceiver to inactive —
           // that breaks WebRTC renegotiation and causes Google Meet to kick the bot
           // when new video tracks arrive (e.g. screen share/presentation).
           pc.addEventListener('track', (event) => {
+            console.log('[Vexa] PC#' + pcIndex + ' track event: kind=' + event.track.kind + ' id=' + event.track.id + ' enabled=' + event.track.enabled + ' muted=' + event.track.muted);
             if (event.track && event.track.kind === 'video') {
               event.track.enabled = false;
               console.log('[Vexa] Incoming video track disabled (id=' + event.track.id + ')');
             }
+            // Monitor audio track muted state changes
+            if (event.track && event.track.kind === 'audio') {
+              event.track.addEventListener('unmute', () => {
+                console.log('[Vexa] PC#' + pcIndex + ' audio track UNMUTED id=' + event.track.id);
+              });
+              event.track.addEventListener('mute', () => {
+                console.log('[Vexa] PC#' + pcIndex + ' audio track MUTED id=' + event.track.id);
+              });
+            }
           });
+
+          // Periodic stats check for diagnostics
+          let statsCheckCount = 0;
+          const statsInterval = setInterval(async () => {
+            statsCheckCount++;
+            if (statsCheckCount > 30) { clearInterval(statsInterval); return; } // Stop after 5 min
+            if (pc.connectionState === 'closed') { clearInterval(statsInterval); return; }
+            try {
+              const stats = await pc.getStats();
+              stats.forEach(report => {
+                if (report.type === 'inbound-rtp' && report.kind === 'audio') {
+                  console.log('[Vexa] PC#' + pcIndex + ' inbound-audio: packets=' + report.packetsReceived + ' bytes=' + report.bytesReceived + ' lost=' + report.packetsLost);
+                }
+              });
+            } catch(e) {}
+          }, 10000);
 
           return pc;
         };

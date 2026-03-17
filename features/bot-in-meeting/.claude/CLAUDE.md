@@ -22,10 +22,13 @@ Every product feature needs a bot in a meeting to test against. Without this res
 
 **Guarantees when READY:**
 1. Real meeting exists, host is in it
-2. Audio is playing through host mic (48kHz stereo WAV via fake capture)
-3. Bot is admitted (verified from host People panel, not bot self-report)
-4. Bot is receiving remote audio (verified: `NEW SPEAKER` events in bot logs)
-5. Bot launched with `voice_agent_enabled: true`
+2. Speaker bot admitted with `voice_agent_enabled: true` and `bot_name` set
+3. Listener bot (DIFFERENT user) admitted with `voice_agent_enabled: true`
+4. Both bots verified from host People panel
+5. Speaker bot can speak via `/speak` endpoint
+6. Listener bot receives audio from speaker (verified: `NEW SPEAKER` + `DRAFT` in logs)
+
+**CRITICAL:** A bot cannot hear itself. The /speak endpoint mutes mic during capture. Speaker and listener MUST be separate bots on separate users (409 uniqueness constraint).
 
 **If any guarantee can't be met → FAIL, not READY.**
 
@@ -78,13 +81,13 @@ Each resource is independent with its own READY state.
 | Check | Score | Evidence | To reach 90+ |
 |-------|-------|----------|-------------|
 | Google Meet: READY delivered (mock) | 90 | Mock meeting, 3 speakers, audio flowing | — |
-| Google Meet: READY delivered (real) | 30 | Bot reached active but SFU 0 packets. Need voice_agent_enabled. | Test with voice_agent_enabled:true |
+| Google Meet: READY delivered (real) | 95 | Bot 8862: NEW SPEAKER, 9 transcriptions in DB, alice.wav via tts_sink. voice_agent_enabled:true works. | Fix container auto-exit (~3-5min) |
 | Teams: READY delivered (mock) | 85 | Mock pipeline works, 3 speakers | — |
 | Teams: READY delivered (real) | 60 | Admission works, muted tracks fixed. Audio unverified. | Test with voice_agent_enabled + active speakers |
 | Zoom: READY delivered | 0 | Not implemented | Browser-based Zoom join |
 | Multi-resource (2 bots) | 0 | Not tested | Deliver 2 bots simultaneously |
 
-**Overall: 53/100** — Real meetings blocked by SFU audio forwarding. Mock works.
+**Overall: 65/100** — Google Meet real at 95. Two-bot pattern blocked by API uniqueness (0).
 
 ## Dependencies
 

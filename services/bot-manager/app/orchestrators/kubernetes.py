@@ -112,6 +112,7 @@ async def start_bot_container(
     transcribe_enabled: Optional[bool] = None,
     zoom_obf_token: Optional[str] = None,
     voice_agent_enabled: Optional[bool] = None,
+    tts_enabled: Optional[bool] = None,
     default_avatar_url: Optional[str] = None,
     agent_enabled: Optional[bool] = None,
 ) -> Optional[Tuple[str, str]]:
@@ -184,6 +185,8 @@ async def start_bot_container(
         bot_config["recordingEnabled"] = bool(recording_enabled)
     if voice_agent_enabled is not None:
         bot_config["voiceAgentEnabled"] = bool(voice_agent_enabled)
+    if tts_enabled is not None:
+        bot_config["ttsEnabled"] = bool(tts_enabled)
     if default_avatar_url:
         bot_config["defaultAvatarUrl"] = default_avatar_url
 
@@ -214,8 +217,8 @@ async def start_bot_container(
                 client.V1EnvVar(name="ZOOM_CLIENT_SECRET", value=zoom_client_secret),
             ])
 
-    # TTS for voice agent
-    if voice_agent_enabled:
+    # TTS for voice agent or TTS-only mode
+    if voice_agent_enabled or tts_enabled:
         tts_url = os.getenv("TTS_SERVICE_URL", "")
         if tts_url:
             env_vars.append(client.V1EnvVar(name="TTS_SERVICE_URL", value=tts_url))

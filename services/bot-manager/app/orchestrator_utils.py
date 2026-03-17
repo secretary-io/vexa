@@ -155,6 +155,7 @@ async def start_bot_container(
     transcribe_enabled: Optional[bool] = None,
     zoom_obf_token: Optional[str] = None,
     voice_agent_enabled: Optional[bool] = None,
+    tts_enabled: Optional[bool] = None,
     default_avatar_url: Optional[str] = None,
     agent_enabled: Optional[bool] = None,
 ) -> Optional[tuple[str, str]]:
@@ -245,6 +246,8 @@ async def start_bot_container(
         bot_config_data["recordingEnabled"] = bool(recording_enabled)
     if voice_agent_enabled is not None:
         bot_config_data["voiceAgentEnabled"] = bool(voice_agent_enabled)
+    if tts_enabled is not None:
+        bot_config_data["ttsEnabled"] = bool(tts_enabled)
     if default_avatar_url:
         bot_config_data["defaultAvatarUrl"] = default_avatar_url
     # Remove keys with None values before serializing
@@ -261,14 +264,15 @@ async def start_bot_container(
     # Agent-only mode (agent_enabled + no meeting_url): skip BOT_CONFIG → entrypoint does sleep infinity
     if not agent_enabled or meeting_url:
         environment.insert(0, f"BOT_CONFIG={bot_config_json}")
-    # Add voice agent environment variables (TTS service URL required)
-    if voice_agent_enabled:
+    # Add TTS service URL when voice agent or TTS-only mode is enabled
+    if voice_agent_enabled or tts_enabled:
         tts_service_url = os.getenv("TTS_SERVICE_URL", "").strip()
         if tts_service_url:
             environment.append(f"TTS_SERVICE_URL={tts_service_url}")
             logger.info(f"Added TTS_SERVICE_URL to bot environment: {tts_service_url}")
         else:
-            logger.warning("voice_agent_enabled but TTS_SERVICE_URL not set - TTS will fail")
+            mode = "voice_agent_enabled" if voice_agent_enabled else "tts_enabled"
+            logger.warning(f"{mode} but TTS_SERVICE_URL not set - TTS will fail")
 
     # Add Zoom-specific environment variables if platform is Zoom
     if platform == "zoom":

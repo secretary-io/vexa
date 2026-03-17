@@ -30,23 +30,32 @@ script = [
 ### Process
 
 ```
+CRITICAL: A bot CANNOT hear itself. The /speak endpoint mutes mic during
+capture. A SEPARATE listener bot (different user) MUST be in the meeting.
+
+Minimum: 2 users, 2 bots. Speaker bot speaks, listener bot transcribes.
+For 3 speakers: 4 users (Alice, Bob, Carol as speakers + Dave as listener).
+409 uniqueness = 1 bot per user per meeting.
+
 1. Request from bot-in-meeting:
-   - 3 speaker bots (alice, bob, carol) with voice_agent_enabled:true
-   - 1 listener bot with voice_agent_enabled:true
-   - All in same meeting
+   - N speaker bots (alice, bob, carol) each on a different user
+   - 1 listener bot on yet another user
+   - All in same meeting, all with voice_agent_enabled:true and bot_name set
 
 2. For each line in script:
-   - Wait until timestamp
-   - POST to TTS service: text → audio
-   - Play audio through speaker bot's tts_sink
+   - POST /bots/{platform}/{meeting_id}/speak with speaker's API key
+   - Include voice parameter for different Piper voices
+   - Wait 8-10s between lines (TTS generation + playback time)
 
-3. Wait for transcription to complete
+3. Wait 60s for transcription to complete
 
-4. Verify:
+4. Verify (MANUALLY, word by word):
    - GET /transcripts → segments with speaker names
-   - Compare transcribed text against script (keyword match, not exact)
-   - Check speaker attribution: Alice's words attributed to Alice
+   - Compare transcribed text against script LINE BY LINE
+   - Mark each: ✅ exact, ⚠️ minor error, ❌ major error, 🚫 MISSING
+   - Check speaker attribution: Alice's words attributed to "Alice Johnson"
    - Check language detection: Carol's Russian detected as "ru"
+   - Check dashboard shows live transcripts
    - Check timing: segments arrive in script order
 ```
 

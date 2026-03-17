@@ -1162,11 +1162,16 @@ export async function startTeamsRecording(page: Page, botConfig: BotConfig): Pro
             };
 
             // Initialize Teams-specific speaker detection
-            initializeTeamsSpeakerDetection(audioService, botConfigData);
-            
+            try {
+              initializeTeamsSpeakerDetection(audioService, botConfigData);
+            } catch (speakerDetErr: any) {
+              (window as any).logBot?.(`[Teams Recording] Speaker detection init error (non-fatal): ${speakerDetErr?.message || speakerDetErr}`);
+            }
+
             // Setup Teams meeting monitoring
             setupTeamsMeetingMonitoring(botConfigData, audioService, resolve);
           }).catch((err: any) => {
+            (window as any).logBot?.(`[Teams Recording] Promise chain error: ${err?.message || err}`);
             reject(err);
           });
 
