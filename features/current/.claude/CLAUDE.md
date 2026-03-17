@@ -8,7 +8,17 @@ Bots must be slim by default (no camera, no video, silent mic) while always read
 
 ## What
 
-Make default bot slim WITHOUT breaking transcription. Every bot can always TTS — PulseAudio stays available but silent (gain=0) until /speak is called.
+Push Teams RT to 90% certainty. Agents create their OWN meetings — never use human's meeting.
+
+## How to create meetings (LEARNED)
+
+**Google Meet:** `meet.new` via CDP on browser-1 (port 9222). Auto-creates + auto-joins.
+
+**Teams:** Navigate Teams Meet sidebar → "Create a meeting link" → join as organizer. Browser-1 has Teams auth (Dmitry Grankin). See `features/browser-control/PLAYBOOK.md`.
+
+**Auto-admit:** Run `features/bot-in-meeting/scripts/host-meeting.js --meeting-url <URL>`. Polls every 3s and clicks Admit. Requires `NODE_PATH=/home/dima/dev/playwright-vnc-poc/node_modules`.
+
+**NEVER use human's meeting URL.** Create your own.
 
 ## Current state (2026-03-17 22:30)
 

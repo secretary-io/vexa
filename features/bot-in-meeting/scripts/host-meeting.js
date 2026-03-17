@@ -13,7 +13,7 @@
 const { chromium } = require('playwright');
 
 const CDP_URL = process.env.CDP_URL || 'http://localhost:9222';
-const POLL_INTERVAL = 3000; // Check for bots every 3s
+const POLL_INTERVAL = 500; // Check for bots every 500ms — admit FAST
 
 async function main() {
   const args = process.argv.slice(2);

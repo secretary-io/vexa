@@ -8,6 +8,11 @@ import http from 'http';
 function setTtsSinkMute(mute: boolean): void {
   try {
     execSync(`pactl set-sink-mute tts_sink ${mute ? 1 : 0}`, { timeout: 2000, stdio: 'ignore' });
+    if (!mute) {
+      // Wait 200ms after unmute for audio subsystem to stabilize.
+      // Without this, the first ~200ms of TTS audio is clipped.
+      execSync('sleep 0.2', { timeout: 1000 });
+    }
   } catch {
     // PulseAudio may not be available (e.g. in tests)
   }
