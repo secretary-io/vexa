@@ -1238,8 +1238,7 @@ export async function runBot(botConfig: BotConfig): Promise<void> {// Store botC
     // Use shared browser args so Teams gets the same fake-device flags as Google Meet.
     // This ensures Chromium creates a fake video device that enumerateDevices can see,
     // allowing Teams to enable the camera button and our getUserMedia patch to intercept.
-    const needsAudio = !!(botConfig.ttsEnabled || botConfig.voiceAgentEnabled || botConfig.cameraEnabled);
-    const teamsLaunchArgs = getBrowserArgs(needsAudio);
+    const teamsLaunchArgs = getBrowserArgs();
 
     try {
       log("Using MS Edge browser for Teams platform");
@@ -1282,19 +1281,11 @@ export async function runBot(botConfig: BotConfig): Promise<void> {// Store botC
       });
     } catch {}
 
-    // Block incoming video UNLESS videoReceiveEnabled is true.
-    await context.addInitScript(`window.__vexa_voice_agent_enabled = ${!!botConfig.cameraEnabled};`);
-
-    if (!botConfig.videoReceiveEnabled) {
-      try {
-        await context.addInitScript(getVideoBlockInitScript());
-        log('[Bot] Video block init script injected (Teams)');
-      } catch (e: any) {
-        log(`[Bot] Warning: video block addInitScript failed (Teams): ${e.message}`);
-      }
-    } else {
-      log('[Bot] Video receive enabled — skipping video block (Teams)');
-    }
+    // TODO: Video block disabled for Teams — it was breaking audio routing.
+    // The video block script patches RTCPeerConnection which may interfere
+    // with Teams' mixed audio stream. Needs investigation.
+    await context.addInitScript(`window.__vexa_voice_agent_enabled = false;`);
+    log('[Bot] Video block SKIPPED for Teams (preserving audio routing)');
 
     page = await context.newPage();
   } else {
@@ -1307,7 +1298,7 @@ export async function runBot(botConfig: BotConfig): Promise<void> {// Store botC
 
     browserInstance = await chromium.launch({
       headless: false,
-      args: getBrowserArgs(!!(botConfig.ttsEnabled || botConfig.voiceAgentEnabled || botConfig.cameraEnabled)),
+      args: getBrowserArgs(),
     });
 
     // Create a new page with permissions and viewport for non-Teams

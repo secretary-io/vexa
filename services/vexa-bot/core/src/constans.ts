@@ -33,24 +33,11 @@ const baseBrowserArgs = [
  * Video capture is always /dev/null from base args. Camera init script handles
  * virtual camera separately when cameraEnabled is true.
  */
-export function getBrowserArgs(needsAudio: boolean = false): string[] {
-  let args = [...baseBrowserArgs];
-
-  if (needsAudio) {
-    // Audio: Omit --use-file-for-fake-audio-capture so Chromium reads from
-    // PulseAudio default source (virtual_mic → tts_sink.monitor).
-    // This allows TTS audio played to tts_sink to enter the meeting as mic input.
-    //
-    // NOTE: Do NOT use --use-fake-device-for-media-stream here — it creates
-    // Chromium-internal fake devices that bypass PulseAudio entirely,
-    // preventing TTS audio from reaching the meeting.
-  } else {
-    // Silence mic input — /dev/null, no PulseAudio needed
-    args.push("--use-file-for-fake-audio-capture=/dev/null");
-  }
-
-  return args;
+export function getBrowserArgs(): string[] {
+  // Every bot uses PulseAudio with muted tts_sink (entrypoint.sh).
+  // No /dev/null — all bots are TTS-ready. Silent when idle.
+  return [...baseBrowserArgs];
 }
 
 // Default browser args for backward compatibility (voice agent disabled)
-export const browserArgs = getBrowserArgs(false);
+export const browserArgs = getBrowserArgs();

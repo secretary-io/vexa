@@ -296,74 +296,15 @@ export async function joinMicrosoftTeams(page: Page, botConfig: BotConfig): Prom
   // The pre-join screen shows camera toggle, name input, and audio settings.
   // We must configure all of these before clicking "Join now" in Step 6.
 
-  log("Step 3: Camera handling...");
-  if (botConfig.voiceAgentEnabled) {
-    // Voice agent needs camera ON so the virtual camera canvas stream is sent via WebRTC.
-    // The getUserMedia + enumerateDevices patches ensure Teams gets our canvas stream.
-    // Try to turn camera ON if it's off.
-    log("ℹ️ Voice agent enabled — keeping camera ON for virtual camera feed");
-    try {
-      const turnOnBtn = page.locator([
-        'button[aria-label="Turn on video"]',
-        'button[aria-label="Turn on camera"]',
-        'button[aria-label="Turn camera on"]',
-        'button[aria-label="Turn video on"]'
-      ].join(', ')).first();
-      const turnOffBtn = page.locator([
-        'button[aria-label="Turn off video"]',
-        'button[aria-label="Turn off camera"]',
-        'button[aria-label="Turn camera off"]',
-        'button[aria-label="Turn video off"]'
-      ].join(', ')).first();
-      const videoOptionsBtn = page.locator(teamsVideoOptionsButtonSelectors.join(", ")).first();
-
-      let turnOnVisible = await turnOnBtn.isVisible().catch(() => false);
-      let turnOffVisible = await turnOffBtn.isVisible().catch(() => false);
-
-      if (!turnOnVisible && !turnOffVisible) {
-        const selectedFromVideoOptions = await trySelectCameraFromVideoOptions(page);
-        if (selectedFromVideoOptions) {
-          await page.waitForTimeout(800);
-          turnOnVisible = await turnOnBtn.isVisible().catch(() => false);
-          turnOffVisible = await turnOffBtn.isVisible().catch(() => false);
-        }
-      }
-
-      if (turnOnVisible) {
-        await turnOnBtn.click();
-        log("✅ Camera/video turned ON for voice agent");
-        await page.waitForTimeout(1000);
-      } else if (turnOffVisible) {
-        log("ℹ️ Camera/video already ON");
-      } else {
-        const videoOptionsVisible = await videoOptionsBtn.isVisible().catch(() => false);
-        if (videoOptionsVisible) {
-          log("ℹ️ Only video options control is visible; trying keyboard toggle as fallback...");
-          await page.keyboard.press("Control+Shift+O").catch(() => {});
-          await page.waitForTimeout(800);
-          const turnOffAfterShortcut = await turnOffBtn.isVisible().catch(() => false);
-          if (turnOffAfterShortcut) {
-            log("✅ Camera/video turned ON via keyboard shortcut");
-          } else {
-            log("ℹ️ Video options present but no camera ON state detected after fallback");
-          }
-        } else {
-          log("ℹ️ No camera/video button found — may be unavailable in this container");
-        }
-      }
-    } catch (error) {
-      log("ℹ️ Could not enable camera for voice agent");
-    }
-  } else {
-    // Normal bot mode — turn camera off to be unobtrusive
-    try {
-      const cameraButton = page.locator(teamsCameraButtonSelectors[0]);
-      await cameraButton.waitFor({ timeout: 5000 });
-      await cameraButton.click();
-      log("✅ Camera turned off");
-    } catch (error) {
-      log("ℹ️ Camera button not found or already off");
-    }
+  // Camera always OFF — slim bot, no video streaming
+  log("Step 3: Turning camera off...");
+  try {
+    const cameraButton = page.locator(teamsCameraButtonSelectors[0]);
+    await cameraButton.waitFor({ timeout: 5000 });
+    await cameraButton.click();
+    log("✅ Camera turned off");
+  } catch (error) {
+    log("ℹ️ Camera button not found or already off");
   }
 
   log("Step 4: Trying to set display name...");
