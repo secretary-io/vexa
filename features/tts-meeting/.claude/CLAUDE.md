@@ -10,7 +10,7 @@ You don't know how bots get into meetings — that's bot-in-meeting's job. You o
 
 ## Why
 
-To reach certainty 95+ on realtime transcription, we need to verify against known input. Pre-recorded WAVs are static. TTS lets us generate any conversation dynamically — different languages, speakers, speeds, overlaps — and verify the transcription matches the source text exactly.
+To reach confidence 95+ on realtime transcription, we need to verify against known input. Pre-recorded WAVs are static. TTS lets us generate any conversation dynamically — different languages, speakers, speeds, overlaps — and verify the transcription matches the source text exactly.
 
 This is the ground truth engine: we know what was said → we check what was transcribed → we measure accuracy.
 

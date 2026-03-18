@@ -4,6 +4,9 @@
 //
 // Outputs: MEETING:https://teams.live.com/meet/xxx?p=yyy
 // Exits 0 on success, 1 on failure.
+//
+// Strategy: intercept the /schedulingService/create API response which contains
+// links.join with the real meeting URL. No clipboard needed.
 
 const { chromium } = require('/home/dima/dev/playwright-vnc-poc/node_modules/playwright');
 const fs = require('fs');
@@ -28,6 +31,10 @@ function parseArgs() {
   return { cdp, name };
 }
 
+function sleep(ms) {
+  return new Promise(r => setTimeout(r, ms));
+}
+
 async function main() {
   const { cdp, name } = parseArgs();
   let browser;
@@ -49,10 +56,8 @@ async function main() {
     const context = contexts[0];
     const page = context.pages()[0] || await context.newPage();
 
-    // Navigate to Teams
-    log('PASS', 'Navigating to Teams');
-    await page.goto('https://teams.microsoft.com', { waitUntil: 'load', timeout: 30000 });
-    await page.waitForTimeout(5000);
+    // Grant clipboard permissions so we can read the copied meeting URL
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});
 
     // Check if sign-in is required
     const url = page.url();
@@ -62,133 +67,271 @@ async function main() {
       process.exit(1);
     }
 
-    // Click Meet in sidebar
-    log('PASS', 'Looking for Meet sidebar button');
-    try {
-      const meetBtn = page.locator('[data-tid="app-bar-Meet"], button:has-text("Meet"), [data-tid="meet-app-bar-button"]').first();
-      await meetBtn.click({ timeout: 10000 });
-      log('PASS', 'Clicked Meet sidebar button');
-    } catch (err) {
-      log('FAIL', `Could not find Meet sidebar button: ${err.message}`);
-      process.exit(1);
-    }
-
-    await page.waitForTimeout(3000);
-
-    // Click "Create a meeting link"
-    log('PASS', 'Looking for "Create a meeting link" button');
-    try {
-      const createBtn = page.locator('button:has-text("Create a meeting link"), button:has-text("Create a meeting")').first();
-      await createBtn.click({ timeout: 10000 });
-      log('PASS', 'Clicked "Create a meeting link"');
-    } catch (err) {
-      log('FAIL', `Could not find "Create a meeting link" button: ${err.message}`);
-      process.exit(1);
-    }
-
-    await page.waitForTimeout(2000);
-
-    // Name the meeting
-    try {
-      const nameInput = page.locator('input[placeholder*="meeting"], input[placeholder*="Meeting"], input[aria-label*="meeting name" i]').first();
-      if (await nameInput.isVisible({ timeout: 3000 }).catch(() => false)) {
-        await nameInput.fill(name);
-        log('PASS', `Set meeting name: ${name}`);
-      }
-    } catch {}
-
-    // Click "Create and copy link" or similar
-    try {
-      const copyBtn = page.locator('button:has-text("Create and copy"), button:has-text("Create")').first();
-      await copyBtn.click({ timeout: 5000 });
-      log('PASS', 'Clicked create button');
-    } catch (err) {
-      log('FAIL', `Could not click create button: ${err.message}`);
-      process.exit(1);
-    }
-
-    await page.waitForTimeout(3000);
-
-    // Try to extract meeting link from the page
-    let meetingUrl = null;
-
-    // Method 1: Look for the link displayed on page
-    try {
-      const linkEl = page.locator('a[href*="teams.live.com/meet"], a[href*="teams.microsoft.com/meet"], [data-tid*="meeting-link"], input[value*="teams"]').first();
-      if (await linkEl.isVisible({ timeout: 3000 }).catch(() => false)) {
-        const tag = await linkEl.evaluate(el => el.tagName.toLowerCase());
-        if (tag === 'input') {
-          meetingUrl = await linkEl.inputValue();
-        } else {
-          meetingUrl = await linkEl.getAttribute('href') || await linkEl.textContent();
+    // Set up API response interceptor BEFORE clicking anything.
+    // The /schedulingService/create endpoint returns the meeting URL in links.join
+    let apiMeetingUrl = null;
+    const responsePromise = new Promise((resolve) => {
+      page.on('response', async (res) => {
+        const resUrl = res.url();
+        if (resUrl.includes('schedulingService/create') || resUrl.includes('privateMeeting')) {
+          try {
+            const body = await res.text();
+            log('PASS', `Scheduling API response (${res.status()}): ${body.substring(0, 500)}`);
+            const data = JSON.parse(body);
+            const joinUrl = data?.value?.links?.join || data?.links?.join || data?.meetingUrl;
+            if (joinUrl && joinUrl.includes('teams')) {
+              log('PASS', `Extracted meeting URL from API: ${joinUrl}`);
+              resolve(joinUrl);
+            }
+          } catch (e) {
+            log('DEGRADED', `Could not parse scheduling API response: ${e.message}`);
+          }
         }
+      });
+    });
+
+    // Navigate to Meet section if not already there
+    log('PASS', `Current URL: ${page.url()}`);
+    if (!page.url().includes('teams.live.com') && !page.url().includes('teams.microsoft.com')) {
+      log('PASS', 'Navigating to Teams');
+      await page.goto('https://teams.live.com/v2/', { waitUntil: 'load', timeout: 30000 });
+      await sleep(4000);
+    }
+
+    // Click Meet in sidebar
+    log('PASS', 'Clicking Meet sidebar button');
+    const meetClicked = await page.evaluate(() => {
+      const btns = Array.from(document.querySelectorAll('button'));
+      const meetBtn = btns.find(b => b.textContent?.trim() === 'Meet');
+      if (meetBtn) { meetBtn.click(); return true; }
+      return false;
+    });
+
+    if (!meetClicked) {
+      log('FAIL', 'Could not find Meet sidebar button');
+      await page.screenshot({ path: '/tmp/teams-create-fail-meet.png' });
+      process.exit(1);
+    }
+    await sleep(2000);
+
+    // Leave any active or held meetings before creating a new one.
+    // Teams can have a main meeting + a "held" meeting — both must be ended.
+    const meetingState = await page.evaluate(() => {
+      const inMain = !!document.querySelector('[data-tid="hangup-main-btn"]');
+      const heldEndBtn = Array.from(document.querySelectorAll('button')).find(b =>
+        b.getAttribute('title')?.toLowerCase().includes('end call')
+      );
+      return { inMain, hasHeld: !!heldEndBtn };
+    });
+
+    if (meetingState.inMain || meetingState.hasHeld) {
+      log('PASS', `Leaving meetings (inMain=${meetingState.inMain}, hasHeld=${meetingState.hasHeld})...`);
+
+      // Leave the main active meeting first
+      if (meetingState.inMain) {
+        await page.evaluate(() => {
+          const leaveBtn = document.querySelector('[data-tid="hangup-main-btn"]');
+          if (leaveBtn) leaveBtn.click();
+        });
+        await sleep(2000);
       }
+
+      // End any held meeting (the mini call widget in top-left)
+      await page.evaluate(() => {
+        const btns = Array.from(document.querySelectorAll('button'));
+        const endBtn = btns.find(b => b.getAttribute('title')?.toLowerCase().includes('end call'));
+        if (endBtn) endBtn.click();
+      });
+      await sleep(2000);
+
+      // Click Meet again after leaving
+      await page.evaluate(() => {
+        const btns = Array.from(document.querySelectorAll('button'));
+        const meetBtn = btns.find(b => b.textContent?.trim() === 'Meet');
+        if (meetBtn) meetBtn.click();
+      });
+      await sleep(2000);
+    }
+
+    // Click "Create a meeting link" button
+    log('PASS', 'Clicking "Create a meeting link" button');
+    const createClicked = await page.evaluate(() => {
+      const byTid = document.querySelector('[data-tid="create-meeting-link"]');
+      if (byTid) { byTid.click(); return true; }
+      const btns = Array.from(document.querySelectorAll('button'));
+      const btn = btns.find(b => b.textContent?.trim() === 'Create a meeting link');
+      if (btn) { btn.click(); return true; }
+      return false;
+    });
+
+    if (!createClicked) {
+      log('FAIL', 'Could not find "Create a meeting link" button');
+      await page.screenshot({ path: '/tmp/teams-create-fail-btn.png' });
+      process.exit(1);
+    }
+    await sleep(2000);
+
+    // Optionally set meeting name in the dialog
+    try {
+      await page.evaluate((meetingName) => {
+        const inputs = Array.from(document.querySelectorAll('input[type=text]'));
+        const nameInput = inputs.find(i => i.value && (i.value.includes('Meeting') || i.placeholder?.includes('meeting')));
+        if (nameInput) {
+          nameInput.value = meetingName;
+          nameInput.dispatchEvent(new Event('input', { bubbles: true }));
+          nameInput.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      }, name);
     } catch {}
 
-    // Method 2: Try clipboard (from "Copy link" action)
-    if (!meetingUrl) {
-      try {
-        meetingUrl = await page.evaluate(() => navigator.clipboard.readText());
-      } catch {}
+    // Click "Create and copy link"
+    log('PASS', 'Clicking "Create and copy link"');
+    const copyClicked = await page.evaluate(() => {
+      const btns = Array.from(document.querySelectorAll('button'));
+      const btn = btns.find(b => b.textContent?.trim() === 'Create and copy link');
+      if (btn) { btn.click(); return true; }
+      return false;
+    });
+
+    if (!copyClicked) {
+      log('FAIL', 'Could not find "Create and copy link" button');
+      await page.screenshot({ path: '/tmp/teams-create-fail-copy.png' });
+      process.exit(1);
     }
 
-    // Method 3: Scan page text for URL pattern
-    if (!meetingUrl) {
-      try {
-        const text = await page.evaluate(() => document.body.innerText);
-        const match = text.match(/(https:\/\/teams\.live\.com\/meet\/\S+)/);
-        if (match) meetingUrl = match[1];
-      } catch {}
-    }
+    // Wait for API response (up to 10s)
+    log('PASS', 'Waiting for meeting creation API response...');
+    apiMeetingUrl = await Promise.race([
+      responsePromise,
+      sleep(10000).then(() => null),
+    ]);
 
-    // Method 4: Look for any visible text with teams meeting URL
-    if (!meetingUrl) {
+    // Fallback 1: read from clipboard (Teams copies the URL there on "Create and copy link")
+    if (!apiMeetingUrl) {
+      log('DEGRADED', 'API interception timed out, trying clipboard fallback');
+      await sleep(1000);
       try {
-        const allLinks = await page.evaluate(() => {
-          return Array.from(document.querySelectorAll('a')).map(a => a.href).filter(h => h.includes('teams') && h.includes('meet'));
+        const clip = await page.evaluate(async () => {
+          try { return await navigator.clipboard.readText(); } catch(e) { return null; }
         });
-        if (allLinks.length > 0) meetingUrl = allLinks[0];
-      } catch {}
+        if (clip && clip.includes('teams.live.com/meet/')) {
+          apiMeetingUrl = clip.trim();
+          log('PASS', `Got meeting URL from clipboard: ${apiMeetingUrl}`);
+        }
+      } catch (e) {
+        log('DEGRADED', `Clipboard read failed: ${e.message}`);
+      }
     }
 
-    if (!meetingUrl) {
-      log('FAIL', 'Could not extract meeting URL from page');
-      // Take screenshot for debugging
-      try { await page.screenshot({ path: '/tmp/teams-create-fail.png' }); } catch {}
+    // Fallback 2: scan page DOM for meeting URL
+    if (!apiMeetingUrl) {
+      log('DEGRADED', 'Trying DOM fallback');
+      await sleep(1000);
+      apiMeetingUrl = await page.evaluate(() => {
+        const links = Array.from(document.querySelectorAll('a[href*="teams.live.com/meet"]'));
+        if (links.length > 0) return links[0].href;
+        const text = document.body.innerText;
+        const match = text.match(/(https:\/\/teams\.live\.com\/meet\/[^\s\n]+)/);
+        return match ? match[1] : null;
+      });
+    }
+
+    if (!apiMeetingUrl) {
+      log('FAIL', 'Could not extract meeting URL from API or DOM');
+      await page.screenshot({ path: '/tmp/teams-create-fail.png' });
       process.exit(1);
     }
 
     // Clean up URL
-    meetingUrl = meetingUrl.trim();
-
+    const meetingUrl = apiMeetingUrl.trim().replace(/[,;.]+$/, '');
     log('PASS', `Meeting link obtained: ${meetingUrl}`);
 
-    // Join as organizer
-    log('PASS', 'Attempting to start/join as organizer');
+    // Join as organizer by clicking "Join" on the newly created meeting card.
+    // We do NOT navigate to the meeting URL directly — that can create a spurious
+    // second meeting if Teams interprets the link as "start new".
+    // Instead, click the "Join" button on the card that just appeared ("Created just now").
+    log('PASS', 'Joining as organizer via "Join" button on meeting card...');
     try {
-      const startBtn = page.locator('button:has-text("Start meeting"), button:has-text("Join meeting"), button:has-text("Join now")').first();
-      if (await startBtn.isVisible({ timeout: 5000 }).catch(() => false)) {
-        await startBtn.click();
-        log('PASS', 'Clicked start/join meeting button');
-        await page.waitForTimeout(5000);
+      // Wait a moment for the new card to appear in the meeting list
+      await sleep(1000);
 
-        // Handle "Join now" on pre-join screen
-        try {
-          const joinNow = page.locator('button:has-text("Join now"), button[data-tid*="prejoin-join-button"]').first();
-          if (await joinNow.isVisible({ timeout: 5000 }).catch(() => false)) {
-            await joinNow.click();
-            log('PASS', 'Clicked "Join now" on pre-join screen');
+      const joinClicked = await page.evaluate(() => {
+        // Find the "Join" button in the most recently created meeting card
+        // The new card should say "Created just now" or be the first in the list
+        const btns = Array.from(document.querySelectorAll('button'));
+        // Find "Join" buttons that are visible
+        const joinBtns = btns.filter(b =>
+          b.textContent?.trim() === 'Join' && b.getBoundingClientRect().width > 0
+        );
+        if (joinBtns.length === 0) return 'no-join-button';
+        // Click the first one (newest meeting card at top of list)
+        joinBtns[0].click();
+        return 'clicked';
+      }).catch(() => 'error');
+
+      log('PASS', `Join button click result: ${joinClicked}`);
+
+      if (joinClicked === 'clicked') {
+        // After clicking "Join", Teams shows a pre-join screen
+        await sleep(5000);
+
+        // Check if we're already in the meeting (direct join without pre-join screen)
+        const alreadyIn = await page.evaluate(() => {
+          return !!document.querySelector('[data-tid="hangup-main-btn"]');
+        }).catch(() => false);
+
+        if (alreadyIn) {
+          log('PASS', 'Organizer is IN the meeting room (direct entry) — lobby admission ready');
+        } else {
+          // Click "Join now" on pre-join screen
+          const preJoinState = await page.evaluate(() => {
+            const joinBtn = document.querySelector('[data-tid="prejoin-join-button"]');
+            if (joinBtn && joinBtn.getBoundingClientRect().width > 0) {
+              joinBtn.click();
+              return 'clicked-by-tid';
+            }
+            const btns = Array.from(document.querySelectorAll('button'));
+            const btn = btns.find(b => b.textContent?.trim() === 'Join now' && b.getBoundingClientRect().width > 0);
+            if (btn) { btn.click(); return 'clicked-by-text'; }
+            return 'not-found';
+          }).catch(() => 'error');
+
+          log('PASS', `Pre-join click result: ${preJoinState}`);
+
+          if (preJoinState !== 'not-found' && preJoinState !== 'error') {
+            // Poll for meeting entry (up to 15s)
+            let confirmedInMeeting = false;
+            for (let i = 0; i < 5; i++) {
+              await sleep(3000);
+              confirmedInMeeting = await page.evaluate(() => {
+                return !!document.querySelector('[data-tid="hangup-main-btn"]');
+              }).catch(() => false);
+              if (confirmedInMeeting) break;
+            }
+            if (confirmedInMeeting) {
+              log('PASS', 'Organizer is now IN the meeting room — lobby admission ready');
+            } else {
+              log('DEGRADED', 'Pre-join button clicked but could not confirm entry into meeting');
+              await page.screenshot({ path: '/tmp/teams-join-state.png' }).catch(() => {});
+            }
+          } else {
+            log('DEGRADED', 'Could not find "Join now" button on pre-join screen');
+            await page.screenshot({ path: '/tmp/teams-prejoin-state.png' }).catch(() => {});
           }
-        } catch {}
+        }
+      } else {
+        log('DEGRADED', `Could not click "Join" button: ${joinClicked}`);
+        await page.screenshot({ path: '/tmp/teams-join-fallback.png' }).catch(() => {});
       }
     } catch (err) {
       log('DEGRADED', `Could not auto-join as organizer: ${err.message}`);
     }
 
+    // Output meeting URL to stdout (run.js parses the MEETING: line)
     console.log(`MEETING:${meetingUrl}`);
 
   } catch (err) {
-    log('FAIL', `Error creating Teams meeting: ${err.message}`);
+    log('FAIL', `Error creating Teams meeting: ${err.message}\n${err.stack}`);
     process.exit(1);
   } finally {
     await browser.close();

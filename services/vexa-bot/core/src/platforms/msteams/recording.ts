@@ -404,7 +404,20 @@ export async function startTeamsRecording(page: Page, botConfig: BotConfig): Pro
                     }
                   }
                 }
-                
+
+                  // Teams (consumer) stores the display name only in the profile picture URL:
+                  // img[src*="profilepicturev2?displayname=Name&..."]
+                  // This is the most reliable fallback for current Teams consumer UI.
+                  const avatarImg = element.querySelector('img[src*="displayname="]') as HTMLImageElement | null;
+                  if (avatarImg) {
+                    const src = avatarImg.getAttribute('src') || '';
+                    const dnMatch = src.match(/[?&]displayname=([^&]+)/);
+                    if (dnMatch) {
+                      const name = decodeURIComponent(dnMatch[1]).trim();
+                      if (name.length > 1 && name.length < 100) return name;
+                    }
+                  }
+
                   const id = this.extractId(element);
                   return `Teams Participant (${id})`;
                 }
@@ -422,7 +435,7 @@ export async function startTeamsRecording(page: Page, botConfig: BotConfig): Pro
 
               class SpeakerStateMachine {
                 private state = new Map<string, ParticipantState>();
-                private readonly MIN_STATE_CHANGE_MS = 200;
+                private readonly MIN_STATE_CHANGE_MS = 1500; // 200ms was too short — ambient mic noise fires rapid flicker cycles every ~200ms, creating tiny unchunks. 1500ms filters noise while still capturing real speech transitions.
 
                 updateState(participantId: string, detectionResult: { isSpeaking: boolean; hasSignal: boolean }): boolean {
                   const current = this.state.get(participantId);
@@ -568,7 +581,7 @@ export async function startTeamsRecording(page: Page, botConfig: BotConfig): Pro
               const registry = new ParticipantRegistry();
               const stateMachine = new SpeakerStateMachine();
               const detector = new TeamsSpeakingDetector();
-              const debouncer = new EventDebouncer(300);
+              const debouncer = new EventDebouncer(1500); // Increased from 300ms — matches MIN_STATE_CHANGE_MS to filter ambient noise flicker
               const observers = new Map<HTMLElement, MutationObserver[]>();
               const rafHandles = new Map<string, number>();
               

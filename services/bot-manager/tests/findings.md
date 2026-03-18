@@ -47,7 +47,7 @@ Mode: compose-full (gateway at localhost:8056)
 - Bot did NOT exit after 30s (previous bug)
 - Mock regression: all 3 speakers transcribed correctly
 
-### Fix certainty scores
+### Fix confidence scores
 | Fix | Score | Evidence |
 |-----|-------|----------|
 | Google Meet alone-timeout | 95% | 3.5min run, no false timeout with host present |

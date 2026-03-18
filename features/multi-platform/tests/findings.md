@@ -1,6 +1,6 @@
 # Multi-Platform Test Findings
 
-## Certainty Ladders
+## Confidence Ladders
 
 ### Google Meet
 

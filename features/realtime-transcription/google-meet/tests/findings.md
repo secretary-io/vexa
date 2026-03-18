@@ -1,6 +1,6 @@
 # Google Meet Realtime Transcription Findings
 
-## Certainty Table
+## Confidence Table
 
 | Check | Score | Evidence | Last checked | To reach 95 |
 |-------|-------|----------|-------------|-------------|
@@ -117,7 +117,7 @@ From live DOM inspection (2026-03-17):
 
 Full comparison: `services/vexa-bot/tests/mock-meeting/real-meet-dom-comparison.md`
 
-## Test matrix for 95 certainty
+## Test matrix for 95 confidence
 
 | Scenario | Tested | Result |
 |----------|--------|--------|

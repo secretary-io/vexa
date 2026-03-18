@@ -58,7 +58,7 @@ Each segment passes through multiple filters before persistence:
 
 | Area | Status | Detail |
 |------|--------|--------|
-| **Certainty** | HIGH | Pipeline and filtering well documented |
+| **Confidence** | HIGH | Pipeline and filtering well documented |
 | **Silent transcript failures** | Known | 41% of completed meetings (30-day window, March 2026) have zero transcriptions. The collector does not detect or alert on this — segments simply never arrive from the bot. See [bot metrics research](/home/dima/dev/1/analytics/database/bot-metrics-research.md). |
 
 ### Dependencies

@@ -1,6 +1,6 @@
 # Security Audit Findings
 
-## Certainty Table
+## Confidence Table
 
 | Check | Category | Score | Last Run | Notes |
 |-------|----------|-------|----------|-------|

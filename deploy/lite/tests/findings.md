@@ -4,7 +4,7 @@
 
 **Result: PASS — all 8 edges pass**
 
-### Certainty tracking
+### Confidence tracking
 
 | Edge | Score | Evidence | Last checked | To reach 90+ |
 |------|-------|----------|-------------|--------------|

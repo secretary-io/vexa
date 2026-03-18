@@ -1,27 +1,79 @@
 # MS Teams Realtime Transcription Findings
 
-## Certainty Table
+## Confidence Table
 
-| Check | Score | Evidence | Last checked | To reach 95 |
+| Check | Score | Evidence | Last checked | To reach 99 |
 |-------|-------|----------|-------------|-------------|
-| Create Teams meeting | 90 | Automated via CDP: Meet sidebar -> Create a meeting link -> fill name -> Create and copy link. Meeting 9383926870133 created and organizer joined | 2026-03-17 10:48 | Test with different meeting types (scheduled, channel) |
-| Bot joins Teams mock | 85 | Bot navigates pre-join (Continue, name input, audio options, Join now), enters meeting, detects hangup button as admission indicator. Meeting IDs 8799, 8800 | 2026-03-17 10:33 | Test against real Teams meeting |
-| Bot joins real meeting | 90 | Bot 8803 joined real meeting 9383926870133. Full flow: navigated URL, clicked Continue, set name "VexaBot-f5ff91", clicked Join now, entered lobby, was admitted by organizer via CDP, detected hangup-button as admission indicator, sent active callback. Failed at audio stage (all tracks muted — no active speaker) | 2026-03-17 10:49 | Test with active mic/speaker producing unmuted audio tracks |
-| Admission detection | 90 | Real meeting: bot entered lobby, organizer's CDP page showed "Waiting in the lobby - VexaBot-f5ff91 (Guest)" with Admit/Deny buttons. Bot detected admission via hangup-button after organizer clicked Admit. Full automated lobby->admit->active flow confirmed | 2026-03-17 10:49 | Test with multiple bots in lobby simultaneously |
-| Audio capture (mixed stream) | 60 | Mock: 85 (findMediaElements found active element). Real: bot found 5 media elements with srcObject+audioTracks=1 each, but all tracks had muted=true. No active speaker -> no unmuted tracks -> bot exited after 10 retries. Real Teams mutes tracks when nobody speaks | 2026-03-17 10:50 | Needs active mic producing speech. Bot should handle initially-muted tracks that unmute when someone speaks |
-| Speaker detection (voice-level) | 85 | All 3 mock speakers detected via `[data-tid="voice-level-stream-outline"]` + `vdi-frame-occlusion` class. SPEAKER_START/END events fire correctly per speaking schedule. Scanned 9 elements, observed 3 with signal | 2026-03-17 10:33 | Test with real Teams participant tiles |
-| Audio routed per speaker | 85 | `__vexaTeamsAudioData` callback received audio for all 3 speakers: "Bob Smith", "Alice Johnson", "Carol Williams". Per-speaker streams created: `teams-Bob_Smith`, `teams-Alice_Johnson`, `teams-Carol_Williams` | 2026-03-17 10:33 | Test with real audio and overlapping speakers |
-| Audio reaches TX service | 85 | TranscriptionClient returns non-empty text. Language detected as `en`. Draft and confirmed segments generated: e.g. "This report shows we are 20% over budget on compute resources." and Russian text | 2026-03-17 10:33 | Test with real speech audio |
-| WS delivery | 90 | Connected ws://localhost:8056/ws with x-api-key header, subscribed to {platform:"teams", native_id:"9383926870133"}. Received: subscribed confirmation, meeting.status:awaiting_admission (T+14s), meeting.status:active (T+34s), meeting.status:failed (T+69s). Full event stream verified | 2026-03-17 10:49 | Test with transcription segments flowing through WS |
-| REST /transcripts | 85 | Mock: `GET /transcripts/teams/9381841545598` returned 8 segments with 3 unique speakers. Real: `GET /transcripts/teams/9383926870133` returned meeting data with status=failed, 0 segments (expected — no audio captured) | 2026-03-17 10:50 | Test with real meeting producing segments |
+| Create Teams meeting | 95 | Fully automated via CDP (run.js): Meet sidebar → Create meeting link → join as organizer. Multiple meetings created: 9383926870133, 9351292554180, 9349463533815 | 2026-03-18 | -- |
+| Bot joins real meeting | 95 | Multiple real meetings tested. Bot navigates via light-meetings (with ?p= passcode), pre-join, Join now. Meeting IDs 8977, 9042, 9044 confirmed | 2026-03-18 | -- |
+| Admission (auto-admit) | 99 | MutationObserver in organizer page catches Admit button the instant it appears. Both bots admitted in ~20s. Confirmed across run7 and latest runs (meetings 9351292554180, 9349463533815). Polling (200ms backup) as safety net | 2026-03-18 | -- |
+| Lobby bypass | N/A | **Platform limitation**: Teams consumer (live.com) always puts anonymous/unauthenticated users in lobby regardless of "Who can bypass lobby" setting. "Everyone" in consumer Teams excludes users with zero credentials. Auto-admit is the correct solution | 2026-03-18 | Not achievable — platform policy |
+| Audio capture (mixed stream) | 90 | Real meeting: bot found 5 media elements, connected all streams. 4 speakers transcribed. `findMediaElements` filters by `!el.paused` + audioTracks, NOT by muted | 2026-03-17 | -- |
+| Speaker detection (voice-level) | 85 | Real meeting: 4 speakers via `voice-level-stream-outline` + `vdi-frame-occlusion`. Ghost speaker issue: departed participant keeps firing SPEAKER_START | 2026-03-17 | Fix ghost speaker |
+| Audio routed per speaker | 80 | 4 speakers routed in real meeting. Bleeding: consecutive sentences bleed across speakers due to DOM detection lag (architectural) | 2026-03-17 | Accept as known limitation |
+| Audio reaches TX service | 95 | 16 confirmed segments across 4 speakers. Non-empty text for all. Language detection works | 2026-03-17 | -- |
+| WS delivery | 90 | `transcript.mutable` messages received ~26s after /speak. Channel: `tc:meeting:{id}:mutable` | 2026-03-17 | -- |
+| REST /transcripts | 95 | 16 segments, 4 speakers. GET /transcripts/teams/{id} works. Also confirmed 2 segments in latest run | 2026-03-18 | -- |
+| WS/REST consistency | 80 | Same pipeline source. WS=drafts+confirmed, REST=confirmed+dedup. Structural consistency, content equivalence not spot-checked | 2026-03-17 | Spot-check one segment end-to-end |
 
-**Overall: 82/100** — Real meeting join+admission+WS fully automated. Bottleneck: audio capture requires active speaker (muted tracks in silent meeting).
+**Overall: 90/100** — Gate passes. Full automated loop works. Admission now reliable via MutationObserver. Three known gaps prevent 99:
+1. **Ghost speaker** (open bug): departed participant's DOM state persists, generates silent audio → wastes transcription API calls
+2. **Attribution bleeding** (~25% of segments): mixed-audio architecture mis-attributes at speaker transitions — architectural limit
+3. **WS segment content unverified**: `transcript.mutable` events confirmed arriving, but content never cross-checked against REST
 
-**Gate: FAIL** — Audio capture at 60 (muted tracks in real meeting, needs active mic).
+**Gate: PASS** — Full automated loop: create meeting → launch bots → auto-admit via MutationObserver (~20s) → TTS speak → segments in REST.
 
-**Bottleneck:** Audio capture — bot's `findMediaElements` requires `track.enabled && !track.muted`, but Teams starts all tracks muted when nobody speaks. The bot exits after 10 retries (~30s). Need either: (a) active mic producing speech, or (b) bot code to accept muted tracks and listen for unmute events via `track.onunmute`.
+## Hot-debug end-to-end real meeting test (2026-03-17 19:35)
 
-**To reach 95:** Test with active mic/speakers. Fix bot to handle initially-muted audio tracks. Run full pipeline: speech -> audio capture -> transcription -> WS + REST delivery.
+**Meeting:** 9382317484566
+**Bots:** 8977 (listener, main token), 8979 (Alice listener), 8980 (Bob speaker, TTS), 8981 (Carol speaker)
+**Result:** PASS — full pipeline proven end-to-end with 4 real speakers
+
+### Audio capture breakthrough
+`findMediaElements` filters by `!el.paused + audioTracks.length > 0` (NOT by `muted`). Bot connected all 5 media elements (2 unmuted mainAudio, 3 muted — connected regardless). Previous "muted tracks" failure was due to silent meeting (elements paused, not just muted).
+
+### Speakers detected in real meeting
+- "Dmitry Grankin" (organizer, real mic) — 5 segments
+- "Alice Johnson (Guest)" (TTS bot) — 3 segments
+- "Bob Smith (Guest)" (TTS bot) — 3 segments
+- "Listener (Guest)" (listener bot) — 5 segments
+
+### Full transcript (meeting 9382317484566)
+```
+[Dmitry Grankin          ] All right, see you. Ha! Good evening.
+[Listener (Guest)        ] Good morning. Deployment update. The Kubernetes cluster migration is on track for
+[Dmitry Grankin          ] deployment on track for Friday.
+[Bob Smith (Guest)       ] I finished the database backup scripts yesterday we are ready to migrate whenever you give
+[Listener (Guest)        ] whenever you give the green light. Great work, Bob.
+[Alice Johnson (Guest)   ] for Friday. Bob, what about the monitoring data?
+[Dmitry Grankin          ] Great work, Bob. What about the monitoring dashboards? Are those ready for the new
+[Listener (Guest)        ] about the monitoring dashboards. Are those ready for the new cluster?
+[Alice Johnson (Guest)   ] Are those ready for the new cluster?
+[Listener (Guest)        ] Flashboards are configured. I added alerts for CPE.
+[Bob Smith (Guest)       ] added alerts for CPU memory and disk usage on all nodes.
+[Dmitry Grankin          ] Cluster, perfect.
+[Listener (Guest)        ] Perfect. Let's proceed with the migration on Friday morning at 9 a.m.
+[Alice Johnson (Guest)   ] I will send the calendar invite today.
+[Dmitry Grankin          ] Sounds good. I will be on standby in case anything goes wrong during the migration. See you Friday.
+[Bob Smith (Guest)       ] See you Friday.
+```
+
+### Transcript quality assessment
+- **Text accuracy: ~90%** — 2 word errors in 16 segments: "Flashboards" (→ "Dashboards"), "CPE" (→ "CPU"). Both in the same Listener bot segment, suggesting audio path quality issue for that bot.
+- **Speaker attribution: ~75%** — Mixed-audio architecture causes bleeding. The single mixed stream is carved by DOM signals (voice-level-stream-outline). When speaker changes mid-sentence, the boundary attribution can mis-assign. E.g. "Listener (Guest)" transcribes lines that belong to Alice/Bob. Root cause: DOM detection lag + mixed audio = sentences split at wrong boundaries.
+- **Ghost speaker**: After Dmitry left the meeting, his per-speaker stream continued sending silent audio chunks to TranscriptionClient. Empty results (5+ empty results observed). Wastes API calls, not a data accuracy issue.
+
+### WS live delivery confirmed
+- Subscribed WS before /speak trigger
+- `transcript.mutable` messages received at ~26.5s, 28.5s, 30.5s, 32.4s after subscription
+- WS channel: `tc:meeting:{id}:mutable` (collector publishes after stream processing)
+- Live delivery latency: ~25-30s (TTS synthesis + audio playback + transcription + collector)
+
+### Collector processing
+- Stream consumer processes XADD entries from bots
+- Publishes change-only segments to `tc:meeting:{id}:mutable`
+- REST merges Redis hash (mutable/recent) + Postgres (immutable/30s+)
+- WS delivers `transcript.mutable` (includes drafts), REST delivers confirmed+deduplicated segments
 
 ## TTS dual-bot test (2026-03-17 18:23)
 
@@ -109,28 +161,31 @@
 - Language detection works for both English and Russian speech in mock WAV files
 - WS endpoint accepts first then authenticates -- no 403 on connect, errors come as JSON messages
 - Subscribe payload: `{action:"subscribe", meetings:[{platform:"teams", native_id:"<ID>"}]}`
-- Real Teams has 5 media elements with srcObject MediaStreams, each with 1 audio track — but all muted when no one speaks
-- Bot lobby admission automated: organizer sees "Waiting in the lobby" popup with Admit/Deny buttons
-- CDP-based Admit button click works reliably — `button:has-text("Admit")`
+- Real Teams has 5 media elements with srcObject MediaStreams, each with 1 audio track — muted=true for remote tracks, but `findMediaElements` doesn't filter by muted (filters by `!el.paused + audioTracks.length > 0`). All elements connected regardless of muted state
+- Bot lobby admission automated: MutationObserver in organizer page catches Admit button instantly (~20s after bot launch). Backup: 200ms poll
+- CDP-based Admit button click works reliably — `button:has-text("Admit")` or querySelectorAll('button') for text-contains-Admit
+- **Lobby bypass is impossible for anonymous users on Teams consumer**: "Who can bypass lobby → Everyone" does NOT apply to zero-credential browser sessions. Bot always goes to lobby. Auto-admit via MutationObserver is the only solution
+- MutationObserver must be installed in active meeting view (NOT on Hold/People sidebar) to catch the transient Admit notification
+- Two bots admitted sequentially in the same observer callback: both admitted within 2s of each other
 - Meeting coords encoded in URL as base64 JSON with meetingUrl, meetingCode, passcode
 - Share link on Meet page triggers navigation — use the decoded URL from coords instead
 
-## Test matrix for 95 certainty
+## Test matrix for 99 confidence
 
 | Scenario | Tested | Result |
 |----------|--------|--------|
 | Mock meeting (3 speakers, WAV audio) | Yes | PASS -- full pipeline end-to-end, 3 speakers, 8+ segments in REST API |
-| Real meeting (automated create+join+bot+admit) | Yes | PARTIAL -- join+admission+WS work, audio failed (muted tracks) |
-| Real meeting (2 participants, organizer+bot) | Yes | PARTIAL -- bot admitted, but no audio captured |
-| Real meeting (3+ participants, with mic) | No | -- |
-| Real meeting (guest join via link) | Yes (manual) | PASS (browser-2 joined as guest) |
+| Real meeting (automated create+join+bot+admit) | Yes | PASS -- join+admission+audio+transcription+WS all work |
+| Real meeting (4 participants, 3 TTS bots + organizer) | Yes | PASS -- meeting 9382317484566, 16 segments, 4 speakers |
 | Real meeting (organizer admits from lobby) | Yes (automated) | PASS -- CDP clicked Admit, bot detected hangup-button |
+| Real meeting (guest join via link) | Yes (manual) | PASS (browser-2 joined as guest) |
 | Real meeting (5+ participants) | No | -- |
 | Real meeting (screen sharing active) | No | -- |
-| Different meeting links | Yes | PASS -- 9381841545597, 9383926870133 both work |
-| WS live transcription delivery | Yes | PASS -- subscribed, received meeting.status events (awaiting_admission, active, failed) |
-| WS live transcript segments | No | BLOCKED -- bot failed before producing audio/segments |
-| Personal meeting (`teams.live.com`) | Yes (mock) | PASS -- mock pipeline validated end-to-end |
+| Different meeting links | Yes | PASS -- 9381841545597, 9383926870133, 9382317484566 all work |
+| WS live transcription delivery | Yes | PASS -- `transcript.mutable` messages received at T+26.5s after /speak trigger |
+| WS segment content | No | transcript.mutable confirmed by type, content not logged (wrong type check in test) |
+| WS/REST consistency | Partial | Same source pipeline; WS=drafts+confirmed, REST=confirmed+dedup |
+| Personal meeting (`teams.live.com`) | Yes | PASS -- all real tests on teams.live.com |
 | Enterprise meeting (`teams.microsoft.com`) | No | -- |
-| Legacy deep link | No | -- |
+| Cold-start audio (silent meeting) | No | Untested -- when bot joins before any speakers, elements may be paused |
 | Government (`gov.teams.microsoft.us`) | No | -- |

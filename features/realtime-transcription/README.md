@@ -167,9 +167,9 @@ Google Meet gives isolated per-speaker audio -- no diarization needed, overlappi
 
 ### State Detection Reliability
 
-Certainty is capped by state detection accuracy. If the bot doesn't know its state, no pipeline fix matters.
+Confidence is capped by state detection accuracy. If the bot doesn't know its state, no pipeline fix matters.
 
-| State | Current reliability | Why | Caps certainty at |
+| State | Current reliability | Why | Caps confidence at |
 |-------|-------------------|-----|------------------|
 | In lobby | ~80% | Waiting room text selectors mostly work | 80 |
 | Admitted | **~50%** | False positives — UI indicators (Leave button, toolbar) visible in lobby too | **50** |

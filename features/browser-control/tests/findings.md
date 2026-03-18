@@ -1,6 +1,6 @@
 # Browser Control Findings
 
-## Certainty Table
+## Confidence Table
 
 | Check | Score | Evidence | Last checked | To reach next level |
 |-------|-------|----------|-------------|---------------------|

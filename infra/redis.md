@@ -106,7 +106,7 @@ Collector stores these in sorted set `speaker_events:{session_uid}` (score = tim
 
 | Area | Status | Detail |
 |------|--------|--------|
-| **Certainty** | HIGH | Excellent architectural reference with all keys/channels documented |
+| **Confidence** | HIGH | Excellent architectural reference with all keys/channels documented |
 | **No persistence** | Risk | No `appendonly` configured. If Redis restarts, in-flight stream messages are lost. Production should enable AOF. |
 | **No test/debug section** | Gap | No commands for inspecting live state (stream lengths, pending messages, pub/sub subscribers). |
 

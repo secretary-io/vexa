@@ -41,7 +41,7 @@ Agent-to-agent boundaries where data crosses:
 - **Service agents:** `services/bot-manager`, `services/transcription-collector`, `services/api-gateway`
 - **Related features:** websocket-streaming (WS delivery mechanics), post-meeting-transcription (deferred re-processing)
 
-## Certainty Table
+## Confidence Table
 
 | Check | Score | Evidence | Last checked | To reach 90+ |
 |-------|-------|----------|-------------|--------------|

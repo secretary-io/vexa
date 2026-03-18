@@ -4,18 +4,23 @@ import { log } from '../utils';
 import https from 'https';
 import http from 'http';
 
-/** Unmute/mute the PulseAudio tts_sink so audio is only audible during playback. */
+/** Unmute/mute the PulseAudio tts_sink AND virtual_mic source so audio is only audible during playback.
+ *  Muting the sink alone is not enough — the remap source (virtual_mic) still passes a low-level
+ *  signal to WebRTC, which Teams' VAD interprets as speech and lights the speaker indicator.
+ *  Muting the source cuts the signal at the capture device level, giving true silence. */
 function setTtsSinkMute(mute: boolean): void {
   try {
-    execSync(`pactl set-sink-mute tts_sink ${mute ? 1 : 0}`, { timeout: 2000, stdio: 'ignore' });
-    if (!mute) {
+    if (mute) {
+      // Wait 300ms before muting to let final audio packets reach other participants.
+      execSync('sleep 0.3', { timeout: 2000 });
+      execSync('pactl set-sink-mute tts_sink 1', { timeout: 2000, stdio: 'ignore' });
+      execSync('pactl set-source-mute virtual_mic 1', { timeout: 2000, stdio: 'ignore' });
+    } else {
+      execSync('pactl set-sink-mute tts_sink 0', { timeout: 2000, stdio: 'ignore' });
+      execSync('pactl set-source-mute virtual_mic 0', { timeout: 2000, stdio: 'ignore' });
       // Wait 500ms after unmute for meeting platform to register speaker.
       // Teams needs ~400-500ms for mic to go hot. First words clipped without this.
       execSync('sleep 0.5', { timeout: 2000 });
-    } else {
-      // Wait 300ms before muting to let final audio packets reach other participants.
-      // Without this, last words get truncated.
-      execSync('sleep 0.3', { timeout: 2000 });
     }
   } catch {
     // PulseAudio may not be available (e.g. in tests)

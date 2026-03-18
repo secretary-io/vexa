@@ -138,7 +138,7 @@ docker compose exec transcription-api nginx -t
 
 | Area | Status | Detail |
 |------|--------|--------|
-| **Certainty** | HIGH | API and config well documented |
+| **Confidence** | HIGH | API and config well documented |
 | **Single GPU capacity** | Known | Single GPU on BBB handles ~2 concurrent meetings. Beyond that, queuing increases and LIFO skipping kicks in. |
 
 ## Integration with Vexa

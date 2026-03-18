@@ -10,7 +10,7 @@
 | TTS /speak works | ✅ | ✅ | "Oh my god, one two three" transcribed |
 | Bot stays alive | ✅ 15+ min | ✅ 11+ min | Alone-timeout fixed |
 
-## Transcription certainty
+## Transcription confidence
 
 | Platform | Score | Evidence | Blocker |
 |----------|-------|----------|---------|

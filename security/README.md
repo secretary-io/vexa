@@ -32,7 +32,7 @@ Or manually from repo root — each check in `.claude/commands/security.md` is a
 ### Findings
 
 Results are saved to:
-- `security/tests/findings.md` — certainty table with scores per check
+- `security/tests/findings.md` — confidence table with scores per check
 - `/home/dima/dev/vexa/test.log` — line-per-finding log with `[security-audit]` prefix
 
 ### Categories

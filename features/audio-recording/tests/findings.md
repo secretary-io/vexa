@@ -1,6 +1,6 @@
 # Audio Recording Test Findings
 
-## Certainty Table
+## Confidence Table
 
 | Check | Score | Evidence | Last checked | To reach 90+ |
 |-------|-------|----------|-------------|--------------|

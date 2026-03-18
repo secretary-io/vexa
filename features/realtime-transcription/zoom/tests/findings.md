@@ -1,6 +1,6 @@
 # Zoom Realtime Transcription (Browser-Based) Findings
 
-## Certainty Table
+## Confidence Table
 
 | Check | Score | Evidence | Last checked | To reach next level |
 |-------|-------|----------|-------------|---------------------|
@@ -17,7 +17,7 @@
 
 **Overall: 0/100** -- scaffold only, nothing implemented.
 
-## Certainty Ladder
+## Confidence Ladder
 
 | Level | Gate |
 |-------|------|

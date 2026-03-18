@@ -1,6 +1,6 @@
 # Bot Lifecycle Findings
 
-## Certainty Table
+## Confidence Table
 
 | Transition | Platform | Score | Evidence | Last checked | To reach 90+ |
 |-----------|----------|-------|----------|-------------|-------------|

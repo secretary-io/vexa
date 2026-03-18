@@ -4,20 +4,22 @@ All agents in this repo follow this protocol. Each agent's CLAUDE.md defines wha
 
 ## Features
 
-`features/` contains specialist agents. Each one owns a narrow flow with its own certainty ladder.
+`features/` contains specialist agents. Each one owns a narrow flow with its own confidence ladder.
 
 **Properties of a feature:**
 - **Narrow scope** — one flow, one responsibility
-- **Own certainty ladder** — specific gates from 0 → 99 with evidence at each level
+- **Own confidence ladder** — specific gates from 0 → 99 with evidence at each level. **Mandatory. Always present.**
 - **Stackable** — compose sequentially (browser-control → realtime-transcription) or in parallel (webhooks + token-scoping)
 - **Self-contained** — CLAUDE.md, README.md, tests/findings.md, optional scripts/commands
 - **Dependencies** — a feature can depend on another feature's output. The dependent waits for `READY` before starting.
 
-Features can be product features (realtime-transcription), infrastructure (browser-control), or cross-cutting (multi-platform). The name doesn't matter — what matters is narrow scope + own certainty ladder.
+**Every agent must have a confidence ladder defined in its CLAUDE.md at all times.** No ladder = the agent is not operational. If you create or modify a feature agent and it has no ladder, add one before you finish. If you discover a feature agent without a ladder, add one as part of your work — don't leave it missing.
 
-**System certainty = min of stacked features in the critical path.**
+Features can be product features (realtime-transcription), infrastructure (browser-control), or cross-cutting (multi-platform). The name doesn't matter — what matters is narrow scope + own confidence ladder.
 
-Example: browser-control at 80 + google-meet RT at 90 = end-to-end certainty is 80 (bottleneck is browser-control).
+**System confidence = min of stacked features in the critical path.**
+
+Example: browser-control at 80 + google-meet RT at 90 = end-to-end confidence is 80 (bottleneck is browser-control).
 
 **Stacking pattern:**
 ```
@@ -80,11 +82,13 @@ Write to `/home/dima/dev/vexa/test.log`. This is the shared timeline across all 
 - The orchestrator (compose agent) doesn't own a system gate — it emerges when all local gates pass
 - If your gate fails, diagnose → fix → verify → audit. If it passes, you're done.
 
-## Certainty scores
+## Confidence scores
 
-We can't ship what we haven't verified. Every gate check has a certainty score tied to specific evidence. No evidence = score 0.
+We can't ship what we haven't verified. Every gate check has a confidence score tied to specific evidence. No evidence = score 0.
 
 ### Score scale
+
+The scale is **non-linear**. Moving from 90→95 requires far more evidence than 0→90. Moving from 95→99 requires systematic repetition — a single strong test never gets you there.
 
 | Score | Meaning | Example |
 |-------|---------|---------|
@@ -92,12 +96,15 @@ We can't ship what we haven't verified. Every gate check has a certainty score t
 | 30 | Indirect evidence only. | "Logs suggest it works" / "Worked last week" |
 | 60 | Validated once, conditions may have changed. | "Passed 3 days ago, code changed since" |
 | 80 | Validated recently, minor caveats. | "Passed against mock, not real meeting" |
-| 90 | Validated with strong evidence. | "Passed against mock with real speech audio, transcriptions in DB" |
-| 95 | Validated with production-grade evidence. | "Passed against real Google Meet, full pipeline, verified by human" |
+| 90 | Validated with strong evidence. | "Passed against real meeting, full pipeline, transcriptions in DB" |
+| 95 | Validated with production-grade evidence, multiple times. | "Passed 5 consecutive real-meeting runs, verified by human" |
+| 99 | **Repetitive success under real conditions.** Hard to reach, impossible to claim after one test. | "Passed 20 consecutive runs, all under threshold, no flakes, no manual intervention" |
+
+**99 is never claimed from a single run.** Even a perfect test gives you 95 at best. 99 requires a streak — the same thing working the same way, repeatedly, without intervention. The gap between 95 and 99 is deliberate: it forces you to prove stability, not just capability.
 
 ### How to track
 
-Each agent maintains a certainty table in its `tests/findings.md`:
+Each agent maintains a confidence table in its `tests/findings.md`:
 
 ```markdown
 | Check | Score | Evidence | Last checked | To reach 90+ |
@@ -109,16 +116,17 @@ Each agent maintains a certainty table in its `tests/findings.md`:
 
 ### Rules
 
-- **Score 0 for anything untested.** "Not tested" is not "unknown" — it's zero certainty.
+- **Ladder is mandatory.** Every agent must have a confidence ladder in its CLAUDE.md. A ladder-less agent is an untested agent — treat all its scores as 0.
+- **Score 0 for anything untested.** "Not tested" is not "unknown" — it's zero confidence.
 - **Evidence must be specific.** Not "it works" — instead: "HTTP 200, response contains 7 segments with speaker names, meeting_id=8791, checked 2026-03-16 20:27."
 - **Scores decay.** Code changes since last check drop the score. A 90 from last week with code changes since is a 60 today.
 - **"To reach 90+"** is mandatory for any score below 90. This is the action needed — not a wish, a task.
 - **Mock vs real:** Mock evidence caps at 90. Only real-world validation (real meeting, real users, production traffic) reaches 95.
-- **Log score changes:** `CERTAINTY: bot-joins-mock 0 → 90 (3 speakers found, all locked)`
+- **Log score changes:** `CONFIDENCE: bot-joins-mock 0 → 90 (3 speakers found, all locked)`
 
 ### Gate verdict from scores
 
-Your gate PASS/FAIL comes from certainty scores:
+Your gate PASS/FAIL comes from confidence scores:
 - **PASS:** All checks in your gate are ≥ 80
 - **FAIL:** Any check is below 80
 - Report the lowest score as the bottleneck

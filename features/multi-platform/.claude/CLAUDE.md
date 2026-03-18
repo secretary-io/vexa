@@ -51,9 +51,9 @@ api-gateway -> bot-manager -> platform-specific bot -> platform-specific mock me
 10. Verify transcription works for each meeting type
 11. Compare: same API call, different platform URLs, same result shape
 
-### Certainty
+### Confidence
 
-Full certainty ladders (per-platform, per-meeting-type, with specific gates from 60→99) are in `tests/findings.md`. The ladders define exactly what scenario to test at each level and what score it earns.
+Full confidence ladders (per-platform, per-meeting-type, with specific gates from 60→99) are in `tests/findings.md`. The ladders define exactly what scenario to test at each level and what score it earns.
 
 **Current scores:** Google Meet 75, Teams 65, Zoom 0, Cross-platform 60. Weighted: 50/100.
 

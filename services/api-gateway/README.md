@@ -82,7 +82,7 @@ Key responsibilities:
 
 | Area | Status | Detail |
 |------|--------|--------|
-| **Certainty** | HIGH | All routes listed, CORS config documented |
+| **Confidence** | HIGH | All routes listed, CORS config documented |
 | **CORS defaults** | Risk | `CORS_ORIGINS` defaults to `localhost` if not set. Must configure for production domains or requests will be silently blocked. |
 
 ### Dependencies

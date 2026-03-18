@@ -37,7 +37,7 @@ Bot joins Zoom meeting via browser web client (zoom.us/wc/join/{id}), audio capt
 - **Service agents:** `services/bot-manager` (bot lifecycle), `services/transcription-collector` (segment persistence), `services/api-gateway` (delivery)
 - **Siblings:** `features/realtime-transcription/google-meet` (reference implementation), `features/realtime-transcription/ms-teams`
 
-### Certainty ladder
+### Confidence ladder
 
 | Level | Gate |
 |-------|------|
@@ -49,7 +49,7 @@ Bot joins Zoom meeting via browser web client (zoom.us/wc/join/{id}), audio capt
 | 90 | Multiple meeting URLs |
 | 95 | Browser-based replaces SDK approach |
 
-**Current certainty: 0** -- not implemented, scaffold only.
+**Current confidence: 0** -- not implemented, scaffold only.
 
 ## How to test
 

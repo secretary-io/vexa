@@ -2,7 +2,7 @@
 
 ## Why
 
-To reach 95% certainty we need ground truth: known input → verified output. TTS generates any conversation dynamically — no pre-recorded files, no VNC audio injection, no PulseAudio hacks. The bot's own TTS pipeline speaks into the meeting. Another bot listens and transcribes. We compare against the source text.
+To reach 95% confidence we need ground truth: known input → verified output. TTS generates any conversation dynamically — no pre-recorded files, no VNC audio injection, no PulseAudio hacks. The bot's own TTS pipeline speaks into the meeting. Another bot listens and transcribes. We compare against the source text.
 
 ## What
 

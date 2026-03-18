@@ -74,7 +74,7 @@ PASS = all 4 verified. FAIL = any one missing.
 
 You do NOT verify transcription content — that's the platform agent's gate.
 
-## Certainty ladder
+## Confidence ladder
 
 | Level | Gate |
 |-------|------|

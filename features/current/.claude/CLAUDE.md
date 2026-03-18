@@ -1,4 +1,4 @@
-# Current — Bot Defaults & Platform Certainty
+# Current — Bot Defaults & Platform Confidence
 
 > Shared protocol: [agents.md](../../../.claude/agents.md) — phases, diagnostics, logging, gate rules
 
@@ -40,7 +40,7 @@ POST /bots
 
 Speak: `POST /bots/{platform}/{meeting_id}/speak {"text":"...", "voice":"en_US-amy-medium"}`
 
-## Certainty
+## Confidence
 
 | Check | Google Meet | Teams |
 |-------|-----------|-------|

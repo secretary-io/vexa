@@ -2,7 +2,7 @@
 
 ## Why
 
-We can't reach 95% certainty because test meetings have no audio. The VNC browser has no microphone. Every real meeting test produces 0 transcription segments.
+We can't reach 95% confidence because test meetings have no audio. The VNC browser has no microphone. Every real meeting test produces 0 transcription segments.
 
 The fix: bring the playwright-vnc-poc browser infrastructure into Vexa. One browser hosts the meeting with auth + mic (plays speech via PulseAudio). Another browser is the Vexa bot that transcribes. Both controlled via CDP. Fully automated, no human needed.
 
@@ -117,7 +117,7 @@ node admit-bot.js  # via CDP
 # 5. Bot captures audio, transcribes
 # 6. Verify: GET /transcripts returns segments with real speech content
 
-# 7. Certainty: 95+ (real meeting, real audio, real transcription)
+# 7. Confidence: 95+ (real meeting, real audio, real transcription)
 ```
 
 ### Phase 3: Authenticated user bots (production)

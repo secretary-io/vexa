@@ -8,7 +8,7 @@ You own the bot's state machine: `requested → joining → awaiting_admission �
 
 ## Why
 
-The bot's state machine is the foundation of everything. If the bot doesn't reliably reach `active`, nothing works — no transcription, no recording, no chat. A false positive on admission silently produces zero results. A premature `completed` kills an active meeting. Every certainty score in the system is capped by the reliability of these transitions.
+The bot's state machine is the foundation of everything. If the bot doesn't reliably reach `active`, nothing works — no transcription, no recording, no chat. A false positive on admission silently produces zero results. A premature `completed` kills an active meeting. Every confidence score in the system is capped by the reliability of these transitions.
 
 ## What
 
@@ -22,7 +22,7 @@ requested → joining → awaiting_admission → active → completed
 
 ### Transition reliability (2026-03-17)
 
-| Transition | Certainty | Evidence | Failure modes |
+| Transition | Confidence | Evidence | Failure modes |
 |-----------|-----------|----------|---------------|
 | requested → joining | 95 | API creates meeting + container spawns reliably | Container fails to start (image missing, port conflict) |
 | joining → awaiting_admission | 80 | Bot navigates to URL, clicks "Ask to join" | Selector changes, page load timeout, captcha |

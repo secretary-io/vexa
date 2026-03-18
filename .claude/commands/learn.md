@@ -10,7 +10,7 @@ When you discover something important during work — a bug pattern, a coordinat
 | Coordination failure between agents | `.claude/agents.md` → Coordination protocol section |
 | Feature-specific finding (state detection, pipeline issue) | `features/{feature}/README.md` → Known Limitations or relevant section |
 | Platform-specific bug (selector broke, false positive) | Platform agent CLAUDE.md → Known bugs section |
-| Certainty score change | `features/{feature}/tests/findings.md` → Certainty table |
+| Confidence score change | `features/{feature}/tests/findings.md` → Confidence table |
 | New meeting type or URL format discovered | `features/multi-platform/README.md` + `tests/findings.md` |
 | Security finding | `security/tests/findings.md` |
 | Doc inconsistency | Fix it now, log: `DOCS: fixed X in Y` |
@@ -20,7 +20,7 @@ When you discover something important during work — a bug pattern, a coordinat
 1. **Does it apply to ALL agents?** → `agents.md`
 2. **Does it apply to a specific feature?** → that feature's README.md or CLAUDE.md
 3. **Does it apply to a specific service?** → that service's CLAUDE.md
-4. **Is it a certainty score?** → `tests/findings.md` in the relevant feature/service
+4. **Is it a confidence score?** → `tests/findings.md` in the relevant feature/service
 
 ## Format
 
@@ -42,7 +42,7 @@ Rule: verify admission from BOTH sides — bot detects AND host confirms.
 - After discovering a bug that wasted debugging time
 - After a false assumption led you down the wrong path
 - After finding that two agents didn't coordinate correctly
-- After a certainty score drops (regression)
+- After a confidence score drops (regression)
 - After testing on real meetings reveals mock inaccuracies
 - When a human corrects you
 

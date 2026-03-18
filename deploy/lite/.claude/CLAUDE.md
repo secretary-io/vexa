@@ -92,7 +92,7 @@ Build succeeds + 7 integration edges verified against Google Meet mock (scenario
 
 **FAIL:** Any edge is FAIL or untested → stop, diagnose, fix or escalate to counterpart. Nothing gets tagged or published.
 
-### Certainty tracking
+### Confidence tracking
 
 Maintain this table in `tests/findings.md` after every run. Each row is an edge — not a component.
 
