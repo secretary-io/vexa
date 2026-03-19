@@ -1,0 +1,154 @@
+name: Build and Push Microservice Images
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      services:
+        description: 'Services to build (comma-separated, or "all")'
+        required: false
+        default: 'all'
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_PREFIX: ${{ github.repository_owner }}
+
+jobs:
+  detect-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.set-matrix.outputs.matrix }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set build matrix
+        id: set-matrix
+        run: |
+          INPUT_SERVICES="${{ github.event.inputs.services }}"
+          SERVICES="${INPUT_SERVICES:-all}"
+
+          ALL_SERVICES='[
+            {"name":"api-gateway","dockerfile":"services/api-gateway/Dockerfile","context":"."},
+            {"name":"admin-api","dockerfile":"services/admin-api/Dockerfile","context":"."},
+            {"name":"bot-manager","dockerfile":"services/bot-manager/Dockerfile","context":"."},
+            {"name":"transcription-collector","dockerfile":"services/transcription-collector/Dockerfile","context":"."},
+            {"name":"mcp","dockerfile":"services/mcp/Dockerfile","context":"."},
+            {"name":"whisperlive","dockerfile":"services/WhisperLive/Dockerfile.cpu","context":"."},
+            {"name":"tts-service","dockerfile":"services/tts-service/Dockerfile","context":"."}
+          ]'
+
+          if [ "$SERVICES" = "all" ]; then
+            echo "matrix={\"service\":$ALL_SERVICES}" >> $GITHUB_OUTPUT
+          else
+            FILTERED=$(echo "$ALL_SERVICES" | jq -c --arg svcs "$SERVICES" '[.[] | select(.name as $n | ($svcs | split(",") | map(gsub("^\\s+|\\s+$";"")) | index($n)) != null)]')
+            echo "matrix={\"service\":$FILTERED}" >> $GITHUB_OUTPUT
+          fi
+
+  build-and-push:
+    needs: detect-changes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.detect-changes.outputs.matrix) }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/vexa-${{ matrix.service.name }}
+          tags: |
+            type=ref,event=branch
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha,prefix=
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.service.context }}
+          file: ${{ matrix.service.dockerfile }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  build-dashboard:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout Vexa-Dashboard
+        uses: actions/checkout@v4
+        with:
+          repository: Synapsr/Vexa-Dashboard
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/vexa-dashboard
+          tags: |
+            type=raw,value=latest
+            type=sha,prefix=
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  summary:
+    needs: [build-and-push, build-dashboard]
+    runs-on: ubuntu-latest
+    if: always()
+    steps:
+      - name: Create summary
+        run: |
+          echo "## Vexa Microservice Images" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Service | Image |" >> $GITHUB_STEP_SUMMARY
+          echo "|---|---|" >> $GITHUB_STEP_SUMMARY
+          for svc in api-gateway admin-api bot-manager transcription-collector mcp whisperlive tts-service dashboard; do
+            echo "| $svc | \`${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/vexa-${svc}:latest\` |" >> $GITHUB_STEP_SUMMARY
+          done
