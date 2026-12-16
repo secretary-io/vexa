@@ -1,370 +1,491 @@
-<p align="center" style="margin-bottom: 0.75em;">
-  <img src="assets/logodark.svg" alt="Vexa Logo" width="56"/>
-</p>
+<div align="center">
 
-<h1 align="center" style="margin-top: 0.25em; margin-bottom: 0.5em; font-size: 2.5em; font-weight: 700; letter-spacing: -0.02em;">Vexa</h1>
+<img src="assets/logodark.svg" alt="Vexa logo" width="72"/>
 
-<p align="center" style="font-size: 1.75em; margin-top: 0.5em; margin-bottom: 0.75em; font-weight: 700; line-height: 1.3; letter-spacing: -0.01em;">
-  <strong>Self-hosted meeting intelligence platform</strong>
-</p>
+# Vexa
 
-<p align="center" style="font-size: 1em; color: #a0a0a0; margin-top: 0.5em; margin-bottom: 1.5em; letter-spacing: 0.01em;">
-  bots • real-time transcription • storage • API • user interface
-</p>
+**Open-source meeting bots and real-time transcription — cloud or fully self-hosted.**
 
-<p align="center" style="margin: 1.5em 0; font-size: 1em;">
-  <img height="24" src="assets/google-meet.svg" alt="Google Meet" style="vertical-align: middle; margin-right: 10px;"/> <strong style="font-size: 1em; font-weight: 600;">Google Meet</strong>
-  &nbsp;&nbsp;&nbsp;&nbsp;•&nbsp;&nbsp;&nbsp;&nbsp;
-  <img height="24" src="assets/microsoft-teams.svg" alt="Microsoft Teams" style="vertical-align: middle; margin-right: 10px;"/> <strong style="font-size: 1em; font-weight: 600;">Microsoft Teams</strong>
-  &nbsp;&nbsp;&nbsp;&nbsp;•&nbsp;&nbsp;&nbsp;&nbsp;
-  <img height="24" src="assets/icons8-zoom.svg" alt="Zoom" style="vertical-align: middle; margin-right: 10px;"/> <strong style="font-size: 1em; font-weight: 600;">Zoom</strong>
-</p>
+A bot joins your Google Meet, Microsoft Teams, and Zoom calls and streams speaker-attributed
+transcripts in real time — through our API or one *you* host — then feeds sandboxed agents that build
+a Markdown knowledge base your team owns. Apache-2.0, air-gap-ready. (Jitsi: join + capture
+offline-proven, live validation pending — [#883](https://github.com/Vexa-ai/vexa/issues/883).)
 
-<p align="center" style="margin: 1.75em 0 1.25em 0;">
-  <a href="https://github.com/Vexa-ai/vexa/stargazers"><img src="https://img.shields.io/github/stars/Vexa-ai/vexa?style=flat-square&color=yellow" alt="Stars"/></a>
-  &nbsp;&nbsp;&nbsp;
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square" alt="License"/></a>
-  &nbsp;&nbsp;&nbsp;
-  <a href="https://discord.gg/Ga9duGkVz9"><img src="https://img.shields.io/badge/Discord-join-5865F2?style=flat-square&logo=discord&logoColor=white" alt="Discord"/></a>
-</p>
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![Version](https://img.shields.io/badge/version-0.12-informational.svg)](#️-status--roadmap)
+[![Deploy](https://img.shields.io/badge/deploy-cloud%20or%20self--hosted-success.svg)](#-quickstart)
+[![Discord](https://img.shields.io/badge/chat-Discord-5865F2.svg)](https://discord.gg/Ga9duGkVz9)
 
-<p align="center">
-  <a href="#whats-new">What’s new</a> •
-  <a href="#quickstart">Quickstart</a> •
-  <a href="#2-get-transcripts">API</a> •
-  <a href="https://docs.vexa.ai">Docs</a> •
-  <a href="#roadmap">Roadmap</a> •
-  <a href="https://discord.gg/Ga9duGkVz9">Discord</a>
-</p>
+**[vexa.ai](https://vexa.ai)** runs Vexa 0.12 for meeting bots and transcription.
+Sandboxed knowledge agents are self-hosted only — [self-host Vexa](#-quickstart) to run the full stack.
+
+</div>
 
 ---
 
-## What is Vexa?
+**[Connect your agent](https://vexa.ai/connect?utm_source=github&utm_medium=readme)**
+· **[Get an API key](https://vexa.ai/start?utm_source=github&utm_medium=readme)**
+· **[Talk to the founder](https://cal.com/dmitrygrankin/web)**
 
-**Vexa** is an open-source, self-hostable API for real-time meeting transcription. It automatically joins Google Meet, Microsoft Teams, and Zoom meetings, captures audio, and provides real-time transcriptions via REST API and WebSocket.
+## Why Vexa
 
-### At a glance
+Every meeting-AI tool you can buy sends your conversations to *their* cloud and rents you
+access back. Vexa inverts that: run the stack yourself, point it at your own models, own what
+your meetings become.
 
-| Capability | What it means |
+No one else has all three:
+
+1. **Vexa is *in* the meeting.** A real bot joins Meet, Teams and Zoom — Jitsi offline-proven, live
+   validation pending — and streams speaker-attributed transcripts live. That bot fleet is the
+   genuinely hard part — every "chat with your docs" tool starts *after* a transcript exists. Vexa
+   produces it.
+
+2. **Your knowledge is files you own.** Meetings compile into Markdown in a git repo —
+   portable, diffable, greppable. Knowledge as code.
+
+3. **Agents work it, safely.** Sandboxed coding agents read and write that repo like
+   developers — isolated ephemeral containers, no egress, thousands in parallel, on Docker
+   or your Kubernetes.
+
+> **Only here for the transcription API?** It's a complete standalone product — send a bot,
+> read the stream, ignore the agent lane entirely.
+
+---
+
+## ⚡ Quickstart
+
+**Just want a bot in a meeting?** Use the hosted service — no install. Sign in at
+[vexa.ai/signin](https://vexa.ai/signin), copy your key from [your account page](https://vexa.ai/account),
+and send a bot:
+
+```bash
+curl -X POST "https://api.cloud.vexa.ai/bots" \
+  -H "X-API-Key: $API_KEY" -H "Content-Type: application/json" \
+  -d '{"platform":"google_meet","native_meeting_id":"abc-defg-hij","bot_name":"Vexa"}'
+```
+
+New accounts get **$2 of free bot credit, no card required** — about 6 hours of bot time at
+$0.30/hr ([pricing](https://vexa.ai/pricing)). More calls: [Send a bot](https://docs.vexa.ai/how-to/send-a-bot).
+
+### Or self-host the whole stack
+
+That is also how you get the agent plane, which is not part of the hosted service.
+Self-host on one host, then explore it in the Terminal or drive it over the API.
+Linux (Ubuntu 24.04) is the production target; a Mac with Docker Desktop works fine for a local
+evaluation — everything runs in containers either way.
+
+**Prerequisites** — `make`, **Docker engine ≥ v26** (`make all` checks), and transcription: a free token at
+[vexa.ai/account](https://vexa.ai/account), or self-host the (GPU) transcription unit for a fully
+air-gapped setup. By default `POST /bots` **requires** STT and answers **503** when it is missing
+(`make all` warns when the credentials block in `.env` is empty). Capture-only is an explicit opt-out:
+`{"transcribe_enabled": false}` on the spawn (or set `TRANSCRIBE_ENABLED=false` for the deployment).
+
+> **Build machine:** `make all` **pulls** the published, release-validated images — no build, so a
+> modest box is fine. `make lite` (the single-container all-in-one image) is lighter still. Building
+> from this checkout instead (`make dev`, for contributors) wants **8 vCPUs and 16 GB RAM**.
+
+```bash
+git clone https://github.com/Vexa-ai/vexa.git && cd vexa
+make all      # full Docker Compose stack — seeds .env, pulls the images (bot included),
+              # prints your API key + URLs. Contributors: `make dev` builds from this checkout.
+```
+
+When `make all` finishes it prints your key and URLs:
+
+```text
+  Terminal UI : http://localhost:13000     # the web workbench
+  API gateway : http://localhost:18056     # the API
+  API key     : vxa_…
+```
+
+### Explore in the Terminal (the fast path)
+
+**The Terminal is the way to see what Vexa can do.** Open **`http://localhost:13000`** — you're
+already signed in to a self-host account. From the
+workbench you can, with no curl:
+
+- **Send a bot** — paste a Meet / Zoom / Teams / Jitsi URL; a bot joins as a participant.
+- **Watch the transcript** stream in live, speaker-attributed, draft-then-confirmed.
+- **Chat with your workspace** — ask an agent that has every captured meeting as context, and watch it
+  commit what you decide.
+
+### Or drive it over the API
+
+```bash
+export API_KEY=vxa_...
+export API_BASE=http://localhost:18056
+
+# WIN 1 — send a bot into a live call, then read the transcript as it streams
+curl -X POST "$API_BASE/bots" \
+  -H "X-API-Key: $API_KEY" -H "Content-Type: application/json" \
+  -d '{"platform":"google_meet","native_meeting_id":"abc-defg-hij","bot_name":"Vexa"}'
+
+curl -H "X-API-Key: $API_KEY" "$API_BASE/transcripts/google_meet/abc-defg-hij"
+
+# WIN 2 — ask an agent that has your whole workspace as context (answer streams back as SSE)
+curl -N -X POST "$API_BASE/agent/chat" \
+  -H "X-API-Key: $API_KEY" -H "Content-Type: application/json" \
+  -d '{"prompt":"What did we decide in my last meeting?"}'
+```
+
+`platform` is `google_meet` · `teams` · `zoom` · `jitsi`; `native_meeting_id` is the code from the join URL. The
+agent reply streams as Server-Sent Events — `message-delta` frames carry the text, `commit` frames mark
+anything it recorded into your workspace.
+
+---
+
+## 🧩 How it works
+
+One gateway, two domains — **Meetings** (capture) and **Agents** (work the knowledge) — both running on
+the same **runtime**: the engine that spawns every bot and every agent in its own sandboxed container.
+
+<div align="center">
+  <img src="assets/architecture.svg" width="840"
+       alt="One API gateway routes to two domains — Meetings and Agents — both running on one runtime that spawns each bot and agent in its own sandboxed container on Docker, Kubernetes, or Process.">
+</div>
+
+A bot and an agent are the **same `runtime.v1` workload** — isolated, ephemeral, reaped on idle — so the
+machinery already proven by thousands of meeting bots is exactly what runs your agents. Every arrow stays
+inside your network.
+
+---
+
+## ⚙️ The agentic runtime
+
+A CLI coding agent is just a process on Linux. The **runtime** makes that a multi-tenant,
+sandboxed execution layer safe to point at real business data — the same engine that already
+spawns Vexa's meeting bots in production.
+
+- **Isolated.** Every dispatch gets its own container: no egress except brokered tools, and
+  only its granted workspaces exist in its filesystem — enforced by the substrate, not by the
+  agent. Agents never run in the control plane.
+- **Ephemeral.** A container lives while it works and is reaped on idle; continuity is a
+  session file in the workspace. Sub-second starts, thousands in parallel.
+- **Orchestration-agnostic.** One `runtime.v1` lifecycle, pluggable substrate — the same
+  dispatch runs identically across:
+
+| Backend (`RUNTIME_BACKEND`) | A workload is… | State |
+|---|---|---|
+| **`docker`** (default) | its own container via the Docker socket — brought up with `make all` | ✅ Shipped (open core) |
+| **`process`** | a child process, no Docker socket required | ✅ Available |
+| **`k8s`** | a bare **Pod** (`kubectl run --restart=Never`), scheduled across a cluster | ✅ Lifecycle + per-mount workspace isolation; Helm chart in `deploy/helm` |
+
+Same control plane, same worker — only how the container is created changes. One laptop to a
+Kubernetes/OpenShift cluster, inside your walls.
+
+---
+
+## 🧠 Agents & your workspace
+
+Capture is the front door; **agents** make the knowledge compound. Every meeting compiles into
+your **workspace** — a git repo of Markdown (an [Open Knowledge Format](https://github.com/GoogleCloudPlatform/knowledge-catalog/tree/main/okf)
+`kg/` bundle) that agents (Claude Code, Codex, …) read and write like developers work a codebase.
+
+> This is [Andrej Karpathy's **LLM Wiki**](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f)
+> pattern, run as a team service. The idea: don't RAG over raw documents — where the model
+> rediscovers everything from scratch on every question — have agents **compile** sources into
+> structured, interlinked markdown entity pages (people, companies, projects, decisions) so
+> knowledge **compounds**. Vexa builds that wiki for you from the richest source there is: your
+> meetings. Each call is ingested into entity pages; agents keep them current between calls; every
+> answer starts from what your team already knows — on your own servers.
+
+Agents work *any* workspace; a meeting is just one trigger of four — **chat**, **schedule**
+(cron), **event** (e.g. incoming email), **finished meeting**. Meetings themselves are scheduled
+work: connect your calendar (ICS) and planned meetings appear with attendees — bots
+**auto-join**, agents prepare before the call and process after it.
+
+- **Multiplayer.** Team-shared, attributed workspaces — not one person's private notes.
+- **Automated.** The bot captures the call; the transcript compiles itself in.
+- **Safe by design.** Agents are untrusted and enforce nothing themselves. You, in chat, write
+  directly (git is the undo); untrusted input — an email, a web page — runs **propose-only**:
+  the agent suggests, a human approves, trusted code applies. Irreversible effects are always gated.
+
+> **Status (honest):** capture, transcription, and speaker attribution are **production**; the
+> agent dispatch core is **built and proven live** end-to-end. What's still landing is tracked in
+> [Status](#️-status--roadmap).
+
+---
+
+## 🖥️ The Terminal: AI-augmented meetings
+
+0.12 ships a **new Terminal UI** built to put the backend's scale — thousands of bots and
+agents — to work on your actual week. It opens on your meetings: coming up, live now, to review.
+
+- **An agent in your meeting, with your knowledge.** Open a live call: the transcript streams
+  speaker-attributed, and the agent has the live conversation *and* your workspace in context.
+  Ask mid-call "what did we promise them last time?" — or research a person, company, or
+  contract the moment it comes up, grounded in your wiki.
+
+- **Knowledge built on meetings — and between them.** Every planned meeting gets an agent that
+  **prepares the brief before** (who's coming, history, open threads — it interviews *you* for
+  what it can't know) and **processes the transcript after**. Arrive prepared, leave with the
+  wiki updated.
+
+- **Sharing.** Invite colleagues into a workspace — same wiki, attributed. Share a meeting with
+  its attendees — they get the **real-time feed**, not a recording link after the fact.
+
+- **Collaborative, AI-augmented meetings.** Prep a shared workspace together; during the call,
+  humans edit the brief while agents stream the transcript in and work the knowledge — one room,
+  human and AI participants on the same files.
+
+---
+
+## 📖 How-to recipes
+
+Each is a complete path to one outcome over the [Agent API](#-api-reference). Full guides at
+[docs.vexa.ai](https://docs.vexa.ai).
+
+**💬 Chat with your workspace** — ask an agent that has every meeting, email, and note as context; trusted
+chat can also record a decision (a git commit).
+
+```bash
+curl -N -X POST "$API_BASE/agent/chat" -H "X-API-Key: $API_KEY" -H "Content-Type: application/json" \
+  -d '{"prompt":"Brief me on the Acme account: every meeting, the open decisions, and the next step."}'
+```
+
+**🌅 Brief me every morning** — an unattended agent on a cron schedule that commits to your workspace.
+
+```bash
+curl -X POST "$API_BASE/agent/routines" -H "X-API-Key: $API_KEY" -H "Content-Type: application/json" \
+  -d '{"name":"Morning brief","cron":"0 8 * * 1-5",
+       "prompt":"Brief me from overnight activity — new meetings, decisions, follow-ups due. Write brief/today.md.",
+       "run_now":true}'
+```
+
+**📝 Report after every meeting** — dispatch a one-shot agent when a call ends (or a routine that sweeps
+recent meetings).
+
+```bash
+curl -X POST "$API_BASE/agent/invocations" -H "X-API-Key: $API_KEY" -H "Content-Type: application/json" \
+  -d '{"runner":"claude-code","workspaces":[{"id":"u_jane","mode":"rw"}],"trigger":"scheduled",
+       "start":{"entrypoint":{"inline":"Write a report for the meeting that just ended: summary, decisions, action items with owners."}}}'
+```
+
+**📧 Triage incoming email (safely)** — an event-triggered agent that gets the mailbox **read-only** and can
+only *propose* actions as cards; a human approves before anything is written or sent.
+
+```bash
+curl -X POST "$API_BASE/agent/events" -H "X-API-Key: $API_KEY" -H "Content-Type: application/json" \
+  -d '{"name":"email.received","source":{"uri":"mailbox://u_jane/INBOX/AB12CD"},
+       "plan":{"prompt":"Triage this email into tasks; propose a record for each action item and a draft reply."}}'
+```
+
+> **During the call** — stream the live transcript with `GET /agent/meeting/stream` and ask your
+> agent about it in the chat. Vexa runs no model of its own during a meeting: there is one
+> intelligence and it is your agent. See [Status](#️-status--roadmap).
+
+---
+
+## 🚀 Deployment options
+
+Two ways to run Vexa, one codebase:
+
+**1. Personal / dev — Docker on your Mac, Linux, or Windows machine.**
+Single container (`make lite` — the all-in-one Vexa Lite image) or the full Compose stack
+(`make all`). **Reuse your Claude subscription**: workers run the official `claude` CLI against
+your own Pro/Max credential, which is a covered, credit-metered use under Anthropic's terms for a
+personal deployment — your subscription, your turns, your machine. See
+[Model credentials & licensing](https://docs.vexa.ai/model-credentials-licensing) for the exact
+terms mapping ([Anthropic's Agent SDK plan-usage article](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan)
+is the primary source). You get the full service — bots, transcripts, agents, Terminal — on the
+subscription you already pay for.
+
+**2. Cloud — Helm on Kubernetes / OpenShift, scalable to thousands of users.**
+The chart in [`deploy/helm`](https://github.com/Vexa-ai/vexa/tree/main/deploy/helm) deploys the same control plane with
+`RUNTIME_BACKEND=k8s`: **every bot and every agent is its own Kubernetes workload** (a bare Pod
+per dispatch), so capacity is your cluster's scheduler, not a bigger box — built multi-tenant and
+multiuser from the start. One compliance rule when you go multiuser: other users' turns must run
+on an **API key** (Commercial Terms), never a personal subscription credential — the
+[licensing page](https://docs.vexa.ai/model-credentials-licensing) spells out the boundary, and
+Settings → Models enforces per-user/global credential resolution. K8s backend status is tracked
+honestly in [Status](#️-status--roadmap).
+
+---
+
+## 🏠 Deploy & configure
+
+`make all` brings up the full stack via Docker Compose on one Linux host — each service in its own
+container, bound to loopback:
+
+| Service | Role |
 |---|---|
-| **Meeting bots** | Automatically joins Google Meet, Microsoft Teams, and Zoom meetings |
-| **Real-time transcription** | Sub-second transcript delivery during the call |
-| **Interactive bots** | Make bots speak, send/read chat, share screen content, and set avatar in live meetings |
-| **Multilingual** | 100+ languages via Whisper (transcription + translation) |
-| **API-first** | REST API + WebSocket streaming for integrations |
-| **MCP-ready** | Connect AI agents (Claude/Cursor/etc.) through the MCP server |
-| **Storage** | Persist transcripts + meeting metadata in your database |
-| **Multi-user** | Team-ready: users, API keys/tokens, admin operations |
-| **Self-hostable** | Run on your infra for complete data sovereignty |
-| **User interfaces** | Open-source frontends (currently: **[Vexa Dashboard](https://github.com/Vexa-ai/Vexa-Dashboard)**) |
+| **gateway** `:18056` | the one front door — auth, scopes, routing |
+| **terminal** `:13000` | the web workbench (proxies `/ws` → gateway) |
+| **meeting-api** | bots, transcripts, recordings |
+| **agent-api** | the agent control plane — dispatch, chat, routines, events |
+| **runtime** | spawns bot + agent containers on demand |
+| **admin-api** · redis · postgres · **storage** | keys · bus + scheduler · metadata · recordings (versitygw: plain files in a local volume) |
 
-### Who it's for
+- **Runtime backend** — `RUNTIME_BACKEND=docker` (default) or `k8s` (a Pod per dispatch).
+- **Transcription is a separate GPU unit** — `make all` runs **GPU-free**; stand up the STT service
+  (faster-whisper, OpenAI-compatible) from `deploy/transcription` on any GPU box and point `.env` at it.
+  Or use a free hosted token at [vexa.ai/account](https://vexa.ai/account) while testing.
+- **Bring your own inference** — point the agent at your own LLM endpoint; no inference leaves the network.
+- **Air-gapped** — everything in-VPC, **zero egress** — the posture the regulated verticals require.
+- **Targets** — `make all` (pulls) · `make dev` (builds from this checkout) · `make lite` ·
+  `make probe` (full-journey smoke) · `make down` · `make help`. Expose the Terminal via a TLS reverse proxy for
+  production; full guide in the [docs](https://docs.vexa.ai).
 
-| You are... | You want... |
+---
+
+## 🆚 How Vexa is different
+
+The crowded "AI second brain / self-hosted knowledge base" space is full of excellent tools for
+reasoning over documents you *already have*. None of them join a live meeting — they consume
+transcripts other tools produced. That's the whole point: **capture is the moat, and it sits
+upstream of where a document-RAG tool's architecture even starts.**
+
+Against the tools developers actually weigh for meeting capture:
+
+| Capability | **Vexa** | Hosted APIs (e.g. Recall.ai) | DIY (Whisper + your own bot) |
+|---|:---:|:---:|:---:|
+| Self-hosted / own your data | ✅ | ❌ their cloud | ✅ |
+| Real-time transcript API | ✅ | ✅ | 🟡 build it |
+| Joins **Meet + Teams + Zoom + Jitsi** | ✅ 3 production · 🟡 Jitsi | 🟡 varies | ❌ enormous effort |
+| Speaker attribution | ✅ | ✅ | 🟡 build it |
+| Knowledge as files you own | ✅ | ❌ | 🟡 build it |
+| Agents over your workspace | ✅ | ❌ | ❌ |
+| Open source | ✅ Apache-2.0 | ❌ | ✅ |
+
+Vexa is the one combination the others don't offer: a **permissively-licensed (Apache-2.0)
+meeting-bot-API server** that is **self-hosted × real-time × multi-platform × knowledge-you-own.**
+And it's *complementary* to the document-RAG and "second brain" tools — feed them Vexa's clean,
+attributed transcripts and let them do what they're good at.
+
+The full field — including [Attendee](https://github.com/attendee-labs/attendee) (the other
+meeting-bot API, source-available under the **Elastic License 2.0**, which does not permit providing
+it to third parties as a hosted or managed service) and the local-notetaker tools — is mapped
+honestly, trade-offs and all, in [How Vexa compares](https://docs.vexa.ai/comparison).
+
+---
+
+## 🏦 For regulated enterprises
+
+For banks, healthcare, government, and anyone in a regulated industry, the meeting-AI question
+isn't "which cloud" — it's "how do we get this **without** a cloud." Vexa is **air-gapped meeting
+intelligence** — the sovereign alternative to Microsoft Copilot — built for exactly that buyer.
+
+You don't compete with a notes app here — you replace **Microsoft 365 Copilot** and **Zoom AI
+Companion** on the axes they structurally can't move:
+
+| | **Microsoft 365 Copilot / Zoom AI Companion** | **Vexa** |
+|---|---|---|
+| Deployment | Vendor cloud only | Your cloud, your VPC, or **fully air-gapped** |
+| Models | Vendor-hosted, fixed | **Bring your own** — local or hosted LLMs |
+| Commercial model | Rented, per-seat subscription | **Owned** — Apache-2.0, no per-seat tax |
+| Adaptable | Generic; no custom vocabulary; vendor roadmap queue | **Your engineers extend it directly** — domain vocabulary, underserved languages, custom workflows |
+| Meeting platforms | Teams-only / Zoom-only | **Meet + Teams + Zoom** (+ Jitsi, live validation pending) |
+| Data control | Transits the vendor's cloud | **Never leaves your perimeter** |
+| Extensibility | Closed black box | Open source, API-first |
+
+What that means in practice:
+
+- **Air-gapped** — fully offline, your infrastructure, your models. Nothing phones home.
+- **Adaptive** — your engineers implement requirements directly: domain vocabulary, underserved
+  languages, custom workflows. No vendor feature queue.
+- **Owned, not rented** — deploy once, extend without asking permission. No per-seat tax.
+- **Scales inside your walls** — thousands of isolated agents in parallel on Docker or your
+  Kubernetes/OpenShift cluster.
+
+**Evaluate it for your org** — the artifacts a security review asks for, in this repo:
+
+| Artifact | What it answers |
 |---|---|
-| **Enterprises** | Self-hosted transcription with strict privacy requirements |
-| **Small & medium teams** | Simple deployment (Vexa Lite) with an open-source UI |
-| **Developers** | Build meeting products (assistants, automations, analytics) on top of the API |
-| **Automation builders** | Integrate with tools like n8n via webhooks / APIs |
+| [`architecture.calm.json`](architecture.calm.json) | machine-readable architecture (FINOS **CALM**) — every service and data flow, drift-gated in CI |
+| [`SECURITY.md`](SECURITY.md) | how to report a vulnerability |
+| [`security-insights.yml`](security-insights.yml) | OpenSSF Security Insights manifest |
+| [`license-exceptions.json`](license-exceptions.json) | license gating: Category-A permissive deps, exceptions explicit |
+| [`LICENSE`](LICENSE) | Apache-2.0 |
+
+Full review page: [Security & compliance](https://docs.vexa.ai/security-compliance) in the docs.
+
+> Regulated banks and Fortune-500s run Vexa fully air-gapped on their own OpenShift and local LLMs today.
 
 ---
 
-## Build on Top. In Hours, Not Months
+## 📡 API reference
 
-**Build powerful meeting assistants (like Otter.ai, Fireflies.ai, Fathom) for your startup, internal use, or custom integrations.**
+Two APIs behind the gateway, authenticated with `X-API-Key`. Base URL: `http://localhost:18056`
+(self-host) or `https://api.cloud.vexa.ai` (hosted).
 
-The Vexa API provides powerful abstractions and a clear separation of concerns, enabling you to build sophisticated applications on top with a safe and enjoyable coding experience.
+**Meetings API** — capture; usable standalone:
 
-## 🛡️ Built for Data Sovereignty
+| Method | Endpoint | Description |
+|---|---|---|
+| `POST` | `/bots` | Send a bot into a meeting (`platform`, `native_meeting_id`, `bot_name`, `language`, `task`, optional `transcribe_enabled` / `recording_enabled`) |
+| `GET` | `/transcripts/{platform}/{native_meeting_id}` | Fetch the real-time transcript (poll while live) |
+| `GET` | `/bots/status` | List running bots |
+| `DELETE` | `/bots/{platform}/{native_meeting_id}` | Stop / remove the bot |
+| `GET` | `/meetings` · `/recordings` | List meetings; list recordings (audio in your own storage) |
 
-Vexa is open-source and self-hostable — ideal for regulated industries and teams that cannot compromise on privacy. 
+**Agent API** — the control plane, under the `/agent/*` prefix (identity is derived from your key, server-side):
 
-Modular architecture scales from edge devices to millions of users. You choose what to self-host and what to use as a service.
+| Method | Endpoint | Description |
+|---|---|---|
+| `POST` | `/agent/chat` | Chat over your workspace — streams SSE (`message-delta`, `tool-call`, `commit`, `done`, `error`) |
+| `POST` | `/agent/invocations` | Dispatch a one-shot agent (e.g. a post-meeting report) |
+| `POST` | `/agent/routines` | Create a scheduled (cron) agent routine |
+| `POST` | `/agent/events` | Fire an integration event that dispatches an agent (e.g. email triage) |
+| `GET` | `/agent/workspace/tree` · `/agent/workspace/file` | Browse and read your Markdown workspace |
 
-**You control everything:**
+`platform` ∈ `google_meet` · `teams` · `zoom` · `jitsi`. The gateway also serves an **MCP endpoint**
+at `/mcp` for agent clients ([docs](https://docs.vexa.ai/vexa-mcp)). Full reference:
+**[docs.vexa.ai](https://docs.vexa.ai)**.
 
-**1. Full self-hosting**  
-Run Vexa, database, and transcription service entirely on your infrastructure  
-*<small style="color: #999;">For regulated industries like fintech, medical, etc.</small>*
-
-<hr style="margin: 1.25em 0; border: none; border-top: 1px solid #333;">
-
-**2. GPU-free self-hosting**  
-Self-host Vexa, but plug into external transcription service  
-*<small style="color: #999;">Perfect privacy with minimal DevOps</small>*
-
-<hr style="margin: 1.25em 0; border: none; border-top: 1px solid #333;">
-
-**3. Fully hosted service**  
-At [vexa.ai](https://vexa.ai) — just grab API key  
-*<small style="color: #999;">Ready to integrate</small>*
-
-
-<a id="whats-new"></a>
-
-## 🎉 What's new in v0.9 (pre-release)
-
-- **Zoom:** initial Zoom Meeting SDK support (requires Zoom app setup/approval; see docs)
-- **Recordings:** persist recording artifacts to S3-compatible storage (or local)
-- **Post-meeting playback:** stream recordings via `/recordings/.../raw` with `Range` seeking (`206`) + `Content-Disposition: inline`
-- **Delete semantics:** deleting a meeting also purges recording objects/artifacts (best-effort) before anonymizing the meeting
-- **Interactive Bots API:** live controls for speak/chat/screen/avatar during active meetings
-- **MCP integration docs:** end-to-end guide for connecting AI agents to Vexa tools
+> **v0.12 note:** live bot-control — `PUT /bots/{…}/config` (change language/task mid-call) and
+> `POST /bots/{…}/speak` (TTS into the call) — plus WebSocket streaming are not yet wired in the
+> open-core stack and return `404` today. So do `POST /agent/meeting/{start,process}`, the removed
+> in-product meeting copilot. Send-a-bot, stop, status, transcripts, recordings, the live transcript
+> feed, agent chat, routines, and events are live.
 
 ---
 
-> See full release notes: https://github.com/Vexa-ai/vexa/releases
+## 🗺️ Status & roadmap
+
+Honest state of the **0.12** line (mirrors the [status page](https://docs.vexa.ai/roadmap/status) — never aspirational):
+
+| Capability | State |
+|---|---|
+| Bot joins **Meet / Teams / Zoom** | ✅ Production |
+| Bot joins **Jitsi Meet** (meet.jit.si + self-hosted) | 🆕 Built & offline-proven; live validation pending |
+| Real-time transcription (Whisper) + speaker attribution | ✅ Production — attribution is not guaranteed: the binder publishes an empty speaker rather than guessing (~4–7% of rows under heavy crosstalk) |
+| Redis transcript streaming | ✅ Production |
+| Recordings to your own object storage (S3; versitygw in Lite and Compose) | ✅ Available |
+| **Runtime — Docker backend** (container per workload) | ✅ Production |
+| **Agent chat / routines / events over your workspace** | ✅ Built & proven live |
+| Workspace — git Markdown / OKF `kg/` bundle | 🟡 core proven; bucket-backed store landing |
+| **Runtime — Kubernetes backend** (Pod per dispatch) | ✅ Lifecycle + per-mount isolation; Helm in `deploy/helm` |
+| Live transcript feed as the call runs (+ agent chat over it) | ✅ Built & proven live |
+| Calendar sync (ICS) · planned meetings · scheduled auto-join | ✅ Production |
+| Shared workspaces & shared meetings (invites, real-time feed) | ✅ Built & proven live |
+| Agent chat during a live meeting (live transcript + workspace in context) | ✅ Built & proven live |
+| WebSocket transcript multiplex | 🔵 Planned (poll today) |
+| At-rest encryption (workspace · transcript · tokens) | 🔵 Planned |
+| Mid-call bot config / speak | 🔵 Returns 404 in open-core |
+
+✅ Production · 🟡 In progress · 🔵 Planned
 
 ---
 
-## Quickstart
+## 🤝 Community & contributing
 
-### Option 1: Hosted (Fastest)
+- **Docs** — [docs.vexa.ai](https://docs.vexa.ai)
+- **Discord** — [discord.gg/Ga9duGkVz9](https://discord.gg/Ga9duGkVz9)
+- **Roadmap** — the [board](https://github.com/orgs/Vexa-ai/projects/2), grouped by contributor
+  lane, with [milestones](https://github.com/Vexa-ai/vexa/milestones) as the version gates.
+- **Contributing** — [how delivery works](https://docs.vexa.ai/governance/delivery): prepared issues
+  with acceptance tables that *guarantee* merge, and human validation credited as a first-class
+  contribution (one page, law and how-to together).
+- **Contributor rights** — [one rights choice plus DCO](CONTRIBUTOR_RIGHTS.md) for individuals;
+  private, head-bound authorization when an employer or client owns the work.
+- **Issues & PRs** — welcome. See [`SECURITY.md`](SECURITY.md) to report vulnerabilities.
+- **Obsidian**: [obsidian-vexa-bridge](https://github.com/rennf93/obsidian-vexa-bridge) turns completed meetings into Obsidian notes or a knowledge graph, a third-party adapter; see [the docs](https://docs.vexa.ai/obsidian).
 
-Just grab your API key at [https://vexa.ai/dashboard/api-keys](https://vexa.ai/dashboard/api-keys) and start using the service immediately.
-
-### Option 2: Vexa Lite - For Users (Recommended for Production)
-
-**Self-hosted, multiuser service for teams. Run as a single Docker container for easy deployment.**
-
-Vexa Lite is a single-container deployment perfect for teams who want:
-- **Self-hosted multiuser service** - Multiple users, API tokens, and team management
-- **Quick deployment** on any platform - Single container, easy to deploy
-- **No GPU required** - Transcription runs externally
-- **Choose your frontend** - Pick from open-source user interfaces like [Vexa Dashboard](https://github.com/Vexa-ai/Vexa-Dashboard)
-- **Production-ready** - Stateless, scalable, serverless-friendly
-
-**Quick start:**
-```bash
-docker run -d \
-  --name vexa \
-  -p 8056:8056 \
-  -e DATABASE_URL="postgresql://user:pass@host/vexa" \
-  -e ADMIN_API_TOKEN="your-admin-token" \
-  -e TRANSCRIBER_URL="https://transcription.service" \
-  -e TRANSCRIBER_API_KEY="transcriber-token" \
-  vexaai/vexa-lite:latest
-```
-
-**Deployment options:**
-- 🚀 **One-click platform deployments**: [vexa-lite-deploy repository](https://github.com/Vexa-ai/vexa-lite-deploy)
-  - ✅ **Fly.io** - Implemented
-  - 🚧 **Railway, Render, etc.** - To be added (contribute by adding your platform of choice!)
-- 📖 **Complete setup guide**: [Vexa Lite Deployment Guide](https://docs.vexa.ai/vexa-lite-deployment) - Environment variables, storage, TTS, and all configuration options
-- 🎨 **Frontend options**: Choose from open-source user interfaces like [Vexa Dashboard](https://github.com/Vexa-ai/Vexa-Dashboard)
-
-### Option 3: Docker Compose - For Development
-
-**Full stack deployment with all services. Perfect for development and testing.**
-
-All services are saved in `docker-compose.yml` and wrapped in a Makefile for convenience:
-
-```bash
-git clone https://github.com/Vexa-ai/vexa.git
-cd vexa
-make all                         # Default: remote transcription (GPU-free)
-```
-
-**What `make all` does:**
-- Builds all Docker images
-- Spins up all containers (API, bots, transcription services, database)
-- Runs database migrations
-- Starts a simple test to verify everything works
-
-* Full guide: [Deployment Guide](https://docs.vexa.ai/deployment)
-
-### Recording storage (local and cloud)
-
-Recording is implemented and supports local filesystem, MinIO, and cloud S3-compatible backends.
-
-See [Recording Storage](https://docs.vexa.ai/recording-storage) for:
-
-- Storage backends and environment variables (`STORAGE_BACKEND`)
-- Docker Compose / Lite / Kubernetes deployment notes
-- Browser playback details (`/recordings/{recording_id}/media/{media_file_id}/raw`, `Range`/`206`, `Content-Disposition: inline`)
-
-### Option 4: Hashicorp Nomad, Kubernetes, OpenShift
-
-For enterprise orchestration platforms, contact [vexa.ai](https://vexa.ai)
-
-## 1. Send bot to meeting:
-
-Set `API_BASE` to your deployment:
-
-- Hosted: `https://api.cloud.vexa.ai`
-- Self-hosted Lite: `http://localhost:8056`
-- Self-hosted full stack (default): `http://localhost:8056`
-
-```bash
-export API_BASE="http://localhost:8056"
-```
-
-### Request a bot for Microsoft Teams
-
-```bash
-curl -X POST "$API_BASE/bots" \
-  -H "Content-Type: application/json" \
-  -H "X-API-Key: <API_KEY>" \
-  -d '{
-    "platform": "teams",
-    "native_meeting_id": "<NUMERIC_MEETING_ID>",
-    "passcode": "<MEETING_PASSCODE>"
-  }'
-```
-
-### Or request a bot for Google Meet
-
-```bash
-curl -X POST "$API_BASE/bots" \
-  -H "Content-Type: application/json" \
-  -H "X-API-Key: <API_KEY>" \
-  -d '{
-    "platform": "google_meet",
-    "native_meeting_id": "abc-defg-hij"
-  }'
-```
-
-### Or request a bot for Zoom
-
-```bash
-# Caveat: Zoom Meeting SDK apps typically require Marketplace approval to join other users' meetings.
-# Before approval, expect you can reliably join only meetings created by you (the authorizing account).
-#
-# From URL: https://us05web.zoom.us/j/YOUR_MEETING_ID?pwd=YOUR_PWD
-# Extract meeting ID and optional passcode separately.
-curl -X POST "$API_BASE/bots" \
-  -H "Content-Type: application/json" \
-  -H "X-API-Key: <API_KEY>" \
-  -d '{
-    "platform": "zoom",
-    "native_meeting_id": "YOUR_MEETING_ID",
-    "passcode": "YOUR_PWD",
-    "recording_enabled": true,
-    "transcribe_enabled": true,
-    "transcription_tier": "realtime"
-  }'
-```
-
-## 2. Get transcripts:
-
-### Get transcripts over REST
-
-```bash
-curl -H "X-API-Key: <API_KEY>" \
-  "$API_BASE/transcripts/<platform>/<native_meeting_id>"
-```
-
-For real-time streaming (sub‑second), see the [WebSocket guide](https://docs.vexa.ai/websocket).
-For full REST details, see the [User API Guide](https://docs.vexa.ai/user_api_guide).
-
-Note: Meeting IDs are user-provided (Google Meet code like `xxx-xxxx-xxx` or Teams numeric ID and passcode). Vexa does not generate meeting IDs.
+Vexa is built in the open. If you self-host it, extend it, or run it air-gapped somewhere interesting,
+we'd love to hear about it.
 
 ---
 
-## Who Vexa is for
+## 📄 License
 
-* **Enterprises (self-host):** Data sovereignty and control on your infra
-* **Teams using hosted API:** Fastest path from meeting to transcript
-* **n8n/indie builders:** Low-code automations powered by real-time transcripts
-  - Tutorial: https://vexa.ai/blog/google-meet-transcription-n8n-workflow
-
----
-
-## Roadmap
-
-For the up-to-date roadmap and priorities, see GitHub Issues and Milestones. Issues are grouped by milestones to show what's coming next, in what order, and what's currently highest priority.
-
-- Issues: https://github.com/Vexa-ai/vexa/issues
-- Milestones: https://github.com/Vexa-ai/vexa/milestones
-
-> For discussion/support, join our [Discord](https://discord.gg/Ga9duGkVz9).
-
-## Architecture
-
-- [api-gateway](./services/api-gateway): Routes API requests to appropriate services
-- [mcp](./services/mcp): Provides MCP-capable agents with Vexa as a toolkit
-- [bot-manager](./services/bot-manager): Handles bot lifecycle management
-- [vexa-bot](./services/vexa-bot): The bot that joins meetings and captures audio
-- [WhisperLive](./services/WhisperLive): Real-time audio transcription service (uses transcription-service as backend in remote mode)
-- [transcription-service](./services/transcription-service): Basic transcription service (WhisperLive uses it as a real-time wrapper)
-- [transcription-collector](./services/transcription-collector): Processes and stores transcription segments
-- [Database models](./libs/shared-models/shared_models/models.py): Data structures for storing meeting information
-
-> 💫 If you're building with Vexa, we'd love your support! [Star our repo](https://github.com/Vexa-ai/vexa/stargazers) to help us reach 2000 stars.
-
-### Features:
-
-- **Real-time multilingual transcription** supporting **100 languages** with **Whisper**
-- **Real-time translation** across all 100 supported languages
-- **Google Meet integration** - Automatically join and transcribe Google Meet calls
-- **Microsoft Teams integration** - Automatically join and transcribe Teams meetings
-- **Zoom integration** - Automatically join and transcribe Zoom meetings
-- **REST API** - Complete API for managing bots, users, and transcripts
-- **Interactive meeting controls** - Bot speak/chat/screen/avatar endpoints for active meetings
-- **WebSocket streaming** - Sub-second transcript delivery via WebSocket
-- **MCP server** - Expose Vexa APIs as agent tools for MCP-compatible clients
-- **Multiuser support** - User management, API tokens, and team features
-- **Self-hostable** - Full control over your data and infrastructure
-- **Open-source frontends** - Choose from user interfaces like [Vexa Dashboard](https://github.com/Vexa-ai/Vexa-Dashboard)
-
-**Deployment & Management Guides:**
-- [Vexa Lite Deployment Guide](https://docs.vexa.ai/vexa-lite-deployment) - Single container deployment
-- [Docker Compose Deployment](https://docs.vexa.ai/deployment) - Full stack for development
-- [Self-Hosted Management Guide](https://docs.vexa.ai/self-hosted-management) - Managing users and API tokens
-- [Recording Storage](https://docs.vexa.ai/recording-storage) - S3, MinIO, and local storage configuration
-
-## Related Projects
-
-Vexa is part of an ecosystem of open-source tools:
-
-
-### 🎨 [Vexa Dashboard](https://github.com/Vexa-ai/Vexa-Dashboard)
-100% open-source web interface for Vexa. Join meetings, view transcripts, manage users, and more. Self-host everything with no cloud dependencies.
-
-## Contributing
-
-We use **GitHub Issues** as our main feedback channel. New issues are triaged within **72 hours** (you'll get a label + short response). Not every feature will be implemented, but every issue will be acknowledged. Look for **`good-first-issue`** if you want to contribute.
-
-Contributors are welcome! Join our community and help shape Vexa's future. Here's how to get involved:
-
-1. **Understand Our Direction**:
-2. **Engage on Discord** ([Discord Community](https://discord.gg/Ga9duGkVz9)):
-
-   * **Introduce Yourself**: Start by saying hello in the introductions channel.
-   * **Stay Informed**: Check the Discord channel for known issues, feature requests, and ongoing discussions. Issues actively being discussed often have dedicated channels.
-   * **Discuss Ideas**: Share your feature requests, report bugs, and participate in conversations about a specific issue you're interested in delivering.
-   * **Get Assigned**: If you feel ready to contribute, discuss the issue you'd like to work on and ask to get assigned on Discord.
-3. **Development Process**:
-
-   * Browse available **tasks** (often linked from Discord discussions or the roadmap).
-   * Request task assignment through Discord if not already assigned.
-   * Submit **pull requests** for review.
-
-- **Critical Tasks & Bounties**:
-  - Selected **high-priority tasks** may be marked with **bounties**.
-  - Bounties are sponsored by the **Vexa core team**.
-  - Check task descriptions (often on the roadmap or Discord) for bounty details and requirements.
-
-We look forward to your contributions!
-
-Licensed under **Apache-2.0** — see [LICENSE](LICENSE).
-
-## Project Links
-
-- 🌐 [Vexa Website](https://vexa.ai)
-- 💼 [LinkedIn](https://www.linkedin.com/company/vexa-ai/)
-- 🐦 [X (@grankin_d)](https://x.com/grankin_d)
-- 💬 [Discord Community](https://discord.gg/Ga9duGkVz9)
-
-## Repository Structure
-
-This is the main Vexa repository containing the core API and services. For related projects:
-
-- **[vexa-lite-deploy](https://github.com/Vexa-ai/vexa-lite-deploy)** - Deployment configurations for Vexa Lite
-- **[Vexa-Dashboard](https://github.com/Vexa-ai/Vexa-Dashboard)** - Web UI for managing Vexa instances (first in a planned series of UI applications)
-
-[![Meet Founder](https://img.shields.io/badge/LinkedIn-Dmitry_Grankin-0A66C2?style=flat-square&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/dmitry-grankin/)
-
-[![Join Discord](https://img.shields.io/badge/Discord-Community-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/Ga9duGkVz9)
-
-The Vexa name and logo are trademarks of **Vexa.ai Inc**.
+[Apache-2.0](LICENSE). Own it, run it, fork it, ship it. It's an investment, not a rental.
